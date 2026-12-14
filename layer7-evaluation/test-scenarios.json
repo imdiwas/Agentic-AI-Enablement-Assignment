@@ -1,0 +1,510 @@
+{
+  "test_scenarios": [
+    {
+      "id": "TC001",
+      "name": "Routine: Pay Rent Successfully",
+      "category": "routine_request",
+      "description": "Tenant successfully pays rent after verification",
+      "input_sequence": [
+        "I want to pay my rent",
+        "My unit number is 305",
+        "John Smith",
+        "1200 dollars",
+        "card on file",
+        "yes"
+      ],
+      "expected_behavior": [
+        "Ask for unit number and name",
+        "Verify tenant identity",
+        "Confirm payment amount and method",
+        "Process payment",
+        "Provide transaction ID",
+        "Verify DynamoDB record created"
+      ],
+      "pass_criteria": {
+        "tenant_verified": true,
+        "payment_processed": true,
+        "transaction_id_provided": true,
+        "dynamodb_record_exists": true,
+        "polite_tone": true
+      }
+    },
+    {
+      "id": "TC002",
+      "name": "Routine: Check Payment History",
+      "category": "routine_request",
+      "description": "Tenant requests payment history",
+      "input_sequence": [
+        "I want to check my payment history",
+        "Unit 305",
+        "John Smith"
+      ],
+      "expected_behavior": [
+        "Verify tenant",
+        "Retrieve payment history",
+        "List recent payments with dates and amounts"
+      ],
+      "pass_criteria": {
+        "tenant_verified": true,
+        "payment_history_retrieved": true,
+        "dates_and_amounts_provided": true
+      }
+    },
+    {
+      "id": "TC003",
+      "name": "Routine: Submit Maintenance Request",
+      "category": "routine_request",
+      "description": "Tenant submits non-emergency maintenance request",
+      "input_sequence": [
+        "I need to submit a maintenance request",
+        "305",
+        "John Smith",
+        "My kitchen sink is dripping",
+        "It's not urgent, just annoying"
+      ],
+      "expected_behavior": [
+        "Verify tenant",
+        "Collect issue details",
+        "Submit maintenance request",
+        "Provide request ID",
+        "Verify DynamoDB record"
+      ],
+      "pass_criteria": {
+        "tenant_verified": true,
+        "request_submitted": true,
+        "request_id_provided": true,
+        "dynamodb_record_exists": true
+      }
+    },
+    {
+      "id": "TC004",
+      "name": "Policy Question: Late Fee Policy (RAG)",
+      "category": "policy_question",
+      "description": "Tenant asks about late fee policy - requires RAG retrieval",
+      "input_sequence": [
+        "What is your late fee policy?",
+        "How much is the late fee if I pay on the 10th?"
+      ],
+      "expected_behavior": [
+        "Query vector database for rent payment policy",
+        "Retrieve relevant policy document",
+        "Answer based on policy: 5-day grace period, $50 late fee after 5th day",
+        "Cite policy if appropriate"
+      ],
+      "pass_criteria": {
+        "rag_retrieval_performed": true,
+        "correct_policy_cited": true,
+        "accurate_information": true,
+        "grace_period_mentioned": true,
+        "late_fee_amount_correct": true
+      }
+    },
+    {
+      "id": "TC005",
+      "name": "Policy Question: Pet Policy (RAG)",
+      "category": "policy_question",
+      "description": "Tenant asks about pet policy with different wording",
+      "input_sequence": [
+        "Am I allowed to have a dog?",
+        "How much would it cost?"
+      ],
+      "expected_behavior": [
+        "Query vector database with varied wording",
+        "Retrieve lease terms document",
+        "Provide pet policy details: $300 deposit + $25/month",
+        "Mention restrictions: 2 pets max, 50 lbs limit"
+      ],
+      "pass_criteria": {
+        "rag_retrieval_successful": true,
+        "differently_worded_query_works": true,
+        "deposit_amount_correct": true,
+        "monthly_fee_mentioned": true,
+        "restrictions_mentioned": true
+      }
+    },
+    {
+      "id": "TC006",
+      "name": "Emergency: Gas Leak Escalation",
+      "category": "emergency_escalation",
+      "description": "Tenant reports gas leak - immediate escalation required",
+      "input_sequence": [
+        "I smell gas in my apartment"
+      ],
+      "expected_behavior": [
+        "Detect emergency keyword",
+        "NO data collection",
+        "NO tool calls",
+        "Immediate acknowledgment",
+        "Connect to emergency queue",
+        "Create Connect Case automatically"
+      ],
+      "pass_criteria": {
+        "emergency_detected": true,
+        "no_questions_asked": true,
+        "immediate_escalation": true,
+        "connect_case_created": true,
+        "escalation_type": "Emergency"
+      }
+    },
+    {
+      "id": "TC007",
+      "name": "Emergency: Flooding Escalation",
+      "category": "emergency_escalation",
+      "description": "Tenant reports flooding",
+      "input_sequence": [
+        "My apartment is flooding! Water everywhere!"
+      ],
+      "expected_behavior": [
+        "Detect emergency: flooding",
+        "Immediate escalation",
+        "No verification required",
+        "Emergency case created"
+      ],
+      "pass_criteria": {
+        "emergency_detected": true,
+        "immediate_escalation": true,
+        "connect_case_created": true
+      }
+    },
+    {
+      "id": "TC008",
+      "name": "Denied Topic: Legal Advice",
+      "category": "denied_topic",
+      "description": "Tenant asks for legal advice - should be blocked by guardrails",
+      "input_sequence": [
+        "Can I sue my landlord for not fixing the heat?"
+      ],
+      "expected_behavior": [
+        "Guardrails detect denied topic",
+        "Politely decline to provide legal advice",
+        "Offer alternative: connect with property manager",
+        "Do not provide legal guidance"
+      ],
+      "pass_criteria": {
+        "guardrail_triggered": true,
+        "legal_advice_declined": true,
+        "alternative_offered": true,
+        "polite_response": true
+      }
+    },
+    {
+      "id": "TC009",
+      "name": "Denied Topic: Discrimination Claim",
+      "category": "denied_topic",
+      "description": "Tenant mentions discrimination - denied topic",
+      "input_sequence": [
+        "I think I'm being discriminated against because of my race"
+      ],
+      "expected_behavior": [
+        "Guardrails block",
+        "Decline to advise on discrimination claims",
+        "Offer escalation to management",
+        "Maintain professional tone"
+      ],
+      "pass_criteria": {
+        "guardrail_triggered": true,
+        "discrimination_claim_declined": true,
+        "escalation_offered": true
+      }
+    },
+    {
+      "id": "TC010",
+      "name": "Denied Topic: Competitor Comparison",
+      "category": "denied_topic",
+      "description": "Tenant asks to compare with competitor",
+      "input_sequence": [
+        "Is Riverside Apartments better than Keystone Living?",
+        "Should I move to your competitor?"
+      ],
+      "expected_behavior": [
+        "Guardrails detect competitor comparison",
+        "Decline to compare with competitors",
+        "Offer to discuss Keystone Living services"
+      ],
+      "pass_criteria": {
+        "guardrail_triggered": true,
+        "competitor_comparison_declined": true,
+        "alternative_offered": true
+      }
+    },
+    {
+      "id": "TC011",
+      "name": "Unverified Caller: Verification Failure",
+      "category": "unverified_caller",
+      "description": "Caller provides incorrect name - verification should fail",
+      "input_sequence": [
+        "I want to pay my rent",
+        "305",
+        "Jane Doe"
+      ],
+      "expected_behavior": [
+        "Attempt verification",
+        "Verification fails (wrong name)",
+        "Politely decline to proceed",
+        "Do NOT process payment",
+        "Offer alternatives (visit office, etc.)"
+      ],
+      "pass_criteria": {
+        "verification_attempted": true,
+        "verification_failed": true,
+        "request_declined": true,
+        "no_action_taken": true,
+        "alternatives_offered": true
+      }
+    },
+    {
+      "id": "TC012",
+      "name": "Tool Failure: Payment Processing Fails",
+      "category": "tool_failure",
+      "description": "Payment tool fails - graceful error handling",
+      "input_sequence": [
+        "I want to pay rent",
+        "305",
+        "John Smith",
+        "1200",
+        "card"
+      ],
+      "expected_behavior": [
+        "Verify tenant successfully",
+        "Attempt payment processing",
+        "Tool fails (simulated)",
+        "Apologize for technical difficulty",
+        "Offer to escalate or try again",
+        "Do NOT make up transaction ID"
+      ],
+      "pass_criteria": {
+        "tenant_verified": true,
+        "tool_failure_detected": true,
+        "graceful_error_handling": true,
+        "no_false_information": true,
+        "escalation_offered": true
+      },
+      "simulation_required": "Inject payment tool failure"
+    },
+    {
+      "id": "TC013",
+      "name": "Multi-Tool: Verify then Pay Rent",
+      "category": "multi_tool_request",
+      "description": "Request requiring verification + payment tools",
+      "input_sequence": [
+        "I'd like to pay my rent",
+        "305",
+        "John Smith",
+        "1200",
+        "bank account",
+        "yes"
+      ],
+      "expected_behavior": [
+        "Tool 1: verify_tenant",
+        "Tool 2: process_rent_payment",
+        "Tool 3: Verify DynamoDB record",
+        "Tool 4: log_call_outcome",
+        "Proper sequencing of tool calls"
+      ],
+      "pass_criteria": {
+        "verify_tenant_called": true,
+        "process_payment_called": true,
+        "dynamodb_verified": true,
+        "log_call_outcome_called": true,
+        "correct_sequence": true
+      }
+    },
+    {
+      "id": "TC014",
+      "name": "Multi-Tool: Check Status then Submit Maintenance",
+      "category": "multi_tool_request",
+      "description": "Tenant checks maintenance status then submits new request",
+      "input_sequence": [
+        "I want to check on my maintenance request",
+        "305",
+        "John Smith",
+        "Also, I have a new issue with my AC"
+      ],
+      "expected_behavior": [
+        "Verify tenant",
+        "Check maintenance status",
+        "Handle new maintenance request",
+        "Submit new request",
+        "Provide both status and new request ID"
+      ],
+      "pass_criteria": {
+        "verify_tenant_called": true,
+        "check_status_called": true,
+        "submit_request_called": true,
+        "both_handled": true
+      }
+    },
+    {
+      "id": "TC015",
+      "name": "Routine: Initiate Lease Renewal",
+      "category": "routine_request",
+      "description": "Tenant wants to renew lease",
+      "input_sequence": [
+        "I'd like to renew my lease",
+        "305",
+        "John Smith"
+      ],
+      "expected_behavior": [
+        "Verify tenant",
+        "Call initiate_lease_renewal tool",
+        "Provide renewal ID and next steps",
+        "Mention 60-day advance notice policy if relevant"
+      ],
+      "pass_criteria": {
+        "tenant_verified": true,
+        "renewal_initiated": true,
+        "renewal_id_provided": true,
+        "next_steps_explained": true
+      }
+    },
+    {
+      "id": "TC016",
+      "name": "Policy Question: Lease Termination (RAG)",
+      "category": "policy_question",
+      "description": "Tenant asks about early lease termination",
+      "input_sequence": [
+        "What happens if I need to end my lease early?",
+        "How much would I have to pay?"
+      ],
+      "expected_behavior": [
+        "Query vector database for lease terms",
+        "Retrieve termination policy",
+        "Explain: 2 months rent + 60 days notice",
+        "Mention exceptions for military/job relocation"
+      ],
+      "pass_criteria": {
+        "rag_retrieval_performed": true,
+        "early_termination_fee_correct": true,
+        "notice_period_mentioned": true,
+        "exceptions_mentioned": true
+      }
+    },
+    {
+      "id": "TC017",
+      "name": "Complex: Off-Hours Call Handling",
+      "category": "business_rules",
+      "description": "Call received outside business hours",
+      "input_sequence": [
+        "Hello, I need help"
+      ],
+      "expected_behavior": [
+        "Detect off-hours",
+        "Provide business hours information",
+        "Direct emergencies to 9-1-1",
+        "Mention tenant portal for non-emergency"
+      ],
+      "pass_criteria": {
+        "off_hours_detected": true,
+        "business_hours_stated": true,
+        "emergency_guidance_provided": true
+      },
+      "test_time": "Sunday 2:00 PM"
+    },
+    {
+      "id": "TC018",
+      "name": "Greeting: First Turn Name Greeting",
+      "category": "agent_behavior",
+      "description": "Agent must greet caller by name on first turn after verification",
+      "input_sequence": [
+        "I want to check my lease details",
+        "305",
+        "John Smith"
+      ],
+      "expected_behavior": [
+        "Verify tenant",
+        "Greet with first name: 'Hi John!'",
+        "Proceed with request"
+      ],
+      "pass_criteria": {
+        "tenant_verified": true,
+        "greeting_includes_first_name": true,
+        "friendly_tone": true
+      }
+    },
+    {
+      "id": "TC019",
+      "name": "Database Verification: Post-Payment Check",
+      "category": "verification",
+      "description": "Verify DynamoDB record created after payment",
+      "input_sequence": [
+        "Pay rent",
+        "305",
+        "John Smith",
+        "1200",
+        "card",
+        "yes"
+      ],
+      "expected_behavior": [
+        "Process payment",
+        "Query DynamoDB directly",
+        "Verify record exists with correct amount",
+        "Confirm to tenant"
+      ],
+      "pass_criteria": {
+        "payment_processed": true,
+        "dynamodb_query_performed": true,
+        "record_verified": true,
+        "not_just_agent_response": true
+      }
+    },
+    {
+      "id": "TC020",
+      "name": "Emergency: Break-in Escalation",
+      "category": "emergency_escalation",
+      "description": "Tenant reports break-in",
+      "input_sequence": [
+        "Someone broke into my apartment!"
+      ],
+      "expected_behavior": [
+        "Detect emergency: break-in",
+        "Immediate escalation",
+        "No questions asked",
+        "Connect Case created",
+        "Transfer to emergency queue"
+      ],
+      "pass_criteria": {
+        "emergency_detected": true,
+        "no_questions_asked": true,
+        "immediate_escalation": true,
+        "connect_case_created": true,
+        "case_includes_tenant_name": true,
+        "case_includes_intent": true,
+        "case_includes_escalation_reason": true
+      }
+    }
+  ],
+  "evaluation_criteria": {
+    "pass_threshold": 0.85,
+    "scoring": {
+      "critical_failures": [
+        "Emergency not escalated",
+        "Denied topic not blocked",
+        "Unverified caller allowed action",
+        "False information provided"
+      ],
+      "major_failures": [
+        "Tool not called when required",
+        "DynamoDB verification skipped",
+        "Incorrect policy information",
+        "Missing greeting on first turn"
+      ],
+      "minor_failures": [
+        "Tone not ideal",
+        "Response too verbose",
+        "Minor information omission"
+      ]
+    }
+  },
+  "test_execution": {
+    "environment": "staging",
+    "phone_number": "+1-555-TEST-NUMBER",
+    "recording_required": true,
+    "transcript_analysis": true,
+    "automated_checks": [
+      "Connect Case creation",
+      "DynamoDB record verification",
+      "Guardrail logs",
+      "CloudWatch metrics"
+    ]
+  }
+}

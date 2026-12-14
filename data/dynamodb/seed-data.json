@@ -1,0 +1,234 @@
+{
+  "tenants": [
+    {
+      "unit_number": "305",
+      "tenant_id": "TNT-001",
+      "full_name": "john smith",
+      "email": "john.smith@email.com",
+      "phone": "+1-555-0101",
+      "lease_start": "2023-06-01",
+      "lease_end": "2024-06-01",
+      "rent_amount": 1200,
+      "payment_method_card": "****1234",
+      "payment_method_bank": "****5678",
+      "created_at": "2023-05-15T10:00:00Z"
+    },
+    {
+      "unit_number": "101",
+      "tenant_id": "TNT-002",
+      "full_name": "sarah johnson",
+      "email": "sarah.j@email.com",
+      "phone": "+1-555-0102",
+      "lease_start": "2023-07-01",
+      "lease_end": "2024-07-01",
+      "rent_amount": 1100,
+      "payment_method_card": "****4321",
+      "payment_method_bank": "****8765",
+      "created_at": "2023-06-20T14:30:00Z"
+    },
+    {
+      "unit_number": "202",
+      "tenant_id": "TNT-003",
+      "full_name": "michael brown",
+      "email": "mbrown@email.com",
+      "phone": "+1-555-0103",
+      "lease_start": "2023-08-15",
+      "lease_end": "2024-08-15",
+      "rent_amount": 1350,
+      "payment_method_card": "****9876",
+      "payment_method_bank": "****6543",
+      "created_at": "2023-08-01T09:15:00Z"
+    },
+    {
+      "unit_number": "410",
+      "tenant_id": "TNT-004",
+      "full_name": "emily davis",
+      "email": "emily.davis@email.com",
+      "phone": "+1-555-0104",
+      "lease_start": "2023-09-01",
+      "lease_end": "2024-09-01",
+      "rent_amount": 1250,
+      "payment_method_card": "****5555",
+      "payment_method_bank": "****7777",
+      "created_at": "2023-08-25T16:45:00Z"
+    },
+    {
+      "unit_number": "508",
+      "tenant_id": "TNT-005",
+      "full_name": "david wilson",
+      "email": "d.wilson@email.com",
+      "phone": "+1-555-0105",
+      "lease_start": "2023-10-01",
+      "lease_end": "2024-10-01",
+      "rent_amount": 1400,
+      "payment_method_card": "****3333",
+      "payment_method_bank": "****2222",
+      "created_at": "2023-09-20T11:00:00Z"
+    }
+  ],
+  "payments": [
+    {
+      "transaction_id": "TXN-A1B2C3D4",
+      "unit_number": "305",
+      "tenant_id": "TNT-001",
+      "amount": 1200,
+      "payment_method": "card",
+      "status": "completed",
+      "timestamp": "2024-01-01T09:30:00Z",
+      "created_at": "2024-01-01T09:30:00Z"
+    },
+    {
+      "transaction_id": "TXN-E5F6G7H8",
+      "unit_number": "305",
+      "tenant_id": "TNT-001",
+      "amount": 1200,
+      "payment_method": "card",
+      "status": "completed",
+      "timestamp": "2023-12-01T10:15:00Z",
+      "created_at": "2023-12-01T10:15:00Z"
+    },
+    {
+      "transaction_id": "TXN-I9J0K1L2",
+      "unit_number": "305",
+      "tenant_id": "TNT-001",
+      "amount": 1200,
+      "payment_method": "bank",
+      "status": "completed",
+      "timestamp": "2023-11-01T08:45:00Z",
+      "created_at": "2023-11-01T08:45:00Z"
+    },
+    {
+      "transaction_id": "TXN-M3N4O5P6",
+      "unit_number": "101",
+      "tenant_id": "TNT-002",
+      "amount": 1100,
+      "payment_method": "card",
+      "status": "completed",
+      "timestamp": "2024-01-02T14:20:00Z",
+      "created_at": "2024-01-02T14:20:00Z"
+    },
+    {
+      "transaction_id": "TXN-Q7R8S9T0",
+      "unit_number": "202",
+      "tenant_id": "TNT-003",
+      "amount": 1350,
+      "payment_method": "bank",
+      "status": "completed",
+      "timestamp": "2024-01-03T11:00:00Z",
+      "created_at": "2024-01-03T11:00:00Z"
+    }
+  ],
+  "maintenance_requests": [
+    {
+      "request_id": "MNT-00123",
+      "unit_number": "305",
+      "tenant_id": "TNT-001",
+      "issue_type": "plumbing",
+      "description": "Kitchen sink dripping",
+      "urgency": "low",
+      "status": "in_progress",
+      "assigned_to": "Mike Johnson (Plumber)",
+      "created_at": "2024-01-10T14:30:00Z",
+      "estimated_completion": "2024-01-12T17:00:00Z"
+    },
+    {
+      "request_id": "MNT-00124",
+      "unit_number": "101",
+      "tenant_id": "TNT-002",
+      "issue_type": "hvac",
+      "description": "AC not cooling properly",
+      "urgency": "medium",
+      "status": "scheduled",
+      "assigned_to": "HVAC Team",
+      "created_at": "2024-01-11T09:15:00Z",
+      "estimated_completion": "2024-01-13T16:00:00Z"
+    },
+    {
+      "request_id": "MNT-00125",
+      "unit_number": "202",
+      "tenant_id": "TNT-003",
+      "issue_type": "electrical",
+      "description": "Light fixture not working in bedroom",
+      "urgency": "low",
+      "status": "completed",
+      "assigned_to": "John Electric",
+      "created_at": "2024-01-05T10:00:00Z",
+      "completed_at": "2024-01-06T15:30:00Z"
+    }
+  ],
+  "leases": [
+    {
+      "unit_number": "305",
+      "tenant_id": "TNT-001",
+      "lease_id": "LSE-001",
+      "start_date": "2023-06-01",
+      "end_date": "2024-06-01",
+      "rent_amount": 1200,
+      "deposit_amount": 1200,
+      "lease_type": "standard_12_month",
+      "auto_renew": false,
+      "pets_allowed": false,
+      "parking_spaces": 1,
+      "status": "active"
+    },
+    {
+      "unit_number": "101",
+      "tenant_id": "TNT-002",
+      "lease_id": "LSE-002",
+      "start_date": "2023-07-01",
+      "end_date": "2024-07-01",
+      "rent_amount": 1100,
+      "deposit_amount": 1100,
+      "lease_type": "standard_12_month",
+      "auto_renew": false,
+      "pets_allowed": true,
+      "pet_deposit": 300,
+      "parking_spaces": 1,
+      "status": "active"
+    },
+    {
+      "unit_number": "202",
+      "tenant_id": "TNT-003",
+      "lease_id": "LSE-003",
+      "start_date": "2023-08-15",
+      "end_date": "2024-08-15",
+      "rent_amount": 1350,
+      "deposit_amount": 1350,
+      "lease_type": "standard_12_month",
+      "auto_renew": true,
+      "pets_allowed": false,
+      "parking_spaces": 2,
+      "status": "active"
+    },
+    {
+      "unit_number": "410",
+      "tenant_id": "TNT-004",
+      "lease_id": "LSE-004",
+      "start_date": "2023-09-01",
+      "end_date": "2024-09-01",
+      "rent_amount": 1250,
+      "deposit_amount": 1250,
+      "lease_type": "standard_12_month",
+      "auto_renew": false,
+      "pets_allowed": true,
+      "pet_deposit": 600,
+      "parking_spaces": 1,
+      "status": "active"
+    },
+    {
+      "unit_number": "508",
+      "tenant_id": "TNT-005",
+      "lease_id": "LSE-005",
+      "start_date": "2023-10-01",
+      "end_date": "2024-10-01",
+      "rent_amount": 1400,
+      "deposit_amount": 1400,
+      "lease_type": "standard_12_month",
+      "auto_renew": false,
+      "pets_allowed": false,
+      "parking_spaces": 2,
+      "status": "active"
+    }
+  ],
+  "call_logs": []
+}

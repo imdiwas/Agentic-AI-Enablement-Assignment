@@ -1,0 +1,41 @@
+===============================================
+SSH KEY SETUP - QUICK REFERENCE
+===============================================
+
+✓ SSH Key Pair Generated Successfully!
+
+PRIVATE KEY (Keep Secret):
+  Windows: C:\Users\Leapfrog\.ssh\keystoneliving-vectordb
+  Linux:   ~/.ssh/keystoneliving-vectordb
+
+PUBLIC KEY (Import to AWS):
+  Windows: C:\Users\Leapfrog\.ssh\keystoneliving-vectordb.pub
+  Linux:   ~/.ssh/keystoneliving-vectordb.pub
+
+===============================================
+NEXT STEPS:
+===============================================
+
+1. Import Public Key to AWS:
+   
+   aws ec2 import-key-pair \
+     --key-name "keystoneliving-vectordb" \
+     --public-key-material fileb://~/.ssh/keystoneliving-vectordb.pub \
+     --region eu-central-1
+
+2. Update terraform.tfvars:
+   
+   ec2_key_name = "keystoneliving-vectordb"
+
+3. Deploy with Terraform:
+   
+   cd terraform
+   terraform apply
+
+4. Connect via SSH (after deployment):
+   
+   ssh -i ~/.ssh/keystoneliving-vectordb ec2-user@<EC2_IP>
+
+===============================================
+MORE INFO: See SSH_SETUP.md
+===============================================

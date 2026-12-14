@@ -1,0 +1,65 @@
+{
+  "Queues": [
+    {
+      "Name": "KeystoneLiving-General-Queue",
+      "Description": "General tenant support queue for routine requests",
+      "HoursOfOperationId": "<<HOURS_OF_OPERATION_ID>>",
+      "MaxContacts": 10,
+      "OutboundCallerConfig": {
+        "OutboundCallerIdName": "Keystone Living",
+        "OutboundFlowId": "<<OUTBOUND_FLOW_ID>>"
+      },
+      "Tags": {
+        "Project": "KEYSAI",
+        "QueueType": "General",
+        "Priority": "Standard"
+      }
+    },
+    {
+      "Name": "KeystoneLiving-Emergency-Queue",
+      "Description": "Emergency queue for critical issues requiring immediate attention",
+      "HoursOfOperationId": "<<HOURS_OF_OPERATION_ID>>",
+      "MaxContacts": 5,
+      "OutboundCallerConfig": {
+        "OutboundCallerIdName": "Keystone Living - URGENT",
+        "OutboundFlowId": "<<OUTBOUND_FLOW_ID>>"
+      },
+      "Tags": {
+        "Project": "KEYSAI",
+        "QueueType": "Emergency",
+        "Priority": "Critical"
+      }
+    }
+  ],
+  "RoutingProfiles": [
+    {
+      "Name": "KeystoneLiving-Default-Routing",
+      "Description": "Default routing profile for KEYSAI",
+      "DefaultOutboundQueueId": "<<GENERAL_QUEUE_ID>>",
+      "MediaConcurrencies": [
+        {
+          "Channel": "VOICE",
+          "Concurrency": 1
+        }
+      ],
+      "QueueConfigs": [
+        {
+          "QueueReference": {
+            "QueueId": "<<GENERAL_QUEUE_ID>>",
+            "Channel": "VOICE"
+          },
+          "Priority": 1,
+          "Delay": 0
+        },
+        {
+          "QueueReference": {
+            "QueueId": "<<EMERGENCY_QUEUE_ID>>",
+            "Channel": "VOICE"
+          },
+          "Priority": 0,
+          "Delay": 0
+        }
+      ]
+    }
+  ]
+}

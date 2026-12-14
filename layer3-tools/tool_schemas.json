@@ -1,0 +1,107 @@
+{
+  "_comment": "Single source of truth for the KEYSAI tool contracts. Terraform builds one AgentCore Gateway target per entry from this file; the agent discovers the same schemas at runtime through MCP tools/list. 'handler' is the Lambda handler inside the shared tools package. Properties listed in 'agent_injected' are filled in by the agent code (never by the model).",
+  "tools": {
+    "verify_tenant": {
+      "handler": "verify_tenant.handler",
+      "description": "Verify the caller's identity using their unit number and full name (first and last). Must succeed before any account action or account information is shared.",
+      "properties": {
+        "unit_number": { "type": "string", "description": "Unit number exactly as the caller said it, digits only if possible, for example 305." },
+        "full_name": { "type": "string", "description": "The caller's full name (first and last) exactly as they said it." }
+      },
+      "required": ["unit_number", "full_name"],
+      "agent_injected": []
+    },
+    "process_rent_payment": {
+      "handler": "process_rent_payment.handler",
+      "description": "Charge a rent payment for the verified tenant using a payment method already on file. Only call after the caller has confirmed the amount and method.",
+      "properties": {
+        "unit_number": { "type": "string", "description": "Verified tenant's unit number." },
+        "amount": { "type": "number", "description": "Payment amount in US dollars, for example 1200." },
+        "payment_method": { "type": "string", "description": "Either card_on_file or bank_account_on_file." },
+        "call_id": { "type": "string", "description": "Call identifier used for idempotency and audit." }
+      },
+      "required": ["unit_number", "amount", "payment_method"],
+      "agent_injected": ["call_id"]
+    },
+    "get_payment_history": {
+      "handler": "get_payment_history.handler",
+      "description": "Get the verified tenant's recent rent payments, current balance due and monthly rent. Pass transaction_id to look up one specific payment.",
+      "properties": {
+        "unit_number": { "type": "string", "description": "Verified tenant's unit number." },
+        "limit": { "type": "integer", "description": "Number of most recent payments to return (1-12). Default 3." },
+        "transaction_id": { "type": "string", "description": "Optional transaction ID (TXN-...) to fetch a single payment." }
+      },
+      "required": ["unit_number"],
+      "agent_injected": []
+    },
+    "submit_maintenance_request": {
+      "handler": "submit_maintenance_request.handler",
+      "description": "Create a non-emergency maintenance request for the verified tenant. Never use this for gas leaks, flooding, structural damage or break-ins; those are escalated instead.",
+      "properties": {
+        "unit_number": { "type": "string", "description": "Verified tenant's unit number." },
+        "issue_type": { "type": "string", "description": "One of plumbing, electrical, hvac, appliance, pest, lock_or_door, general." },
+        "description": { "type": "string", "description": "Short description of the problem in the caller's words." },
+        "urgency": { "type": "string", "description": "One of urgent, routine, low. Urgent means it affects safety or a basic service such as heat or the only toilet." },
+        "permission_to_enter": { "type": "boolean", "description": "Whether maintenance may enter when the tenant is not home." },
+        "call_id": { "type": "string", "description": "Call identifier used for audit." }
+      },
+      "required": ["unit_number", "issue_type", "description", "urgency"],
+      "agent_injected": ["call_id"]
+    },
+    "check_maintenance_status": {
+      "handler": "check_maintenance_status.handler",
+      "description": "Check maintenance requests for the verified tenant. Pass request_id (MNT-...) for one request, otherwise the most recent requests are returned.",
+      "properties": {
+        "unit_number": { "type": "string", "description": "Verified tenant's unit number." },
+        "request_id": { "type": "string", "description": "Optional maintenance request ID, for example MNT-1A2B3C." }
+      },
+      "required": ["unit_number"],
+      "agent_injected": []
+    },
+    "get_lease_details": {
+      "handler": "get_lease_details.handler",
+      "description": "Get the verified tenant's lease: start and end dates, monthly rent, deposit, pets, parking, days until expiration and renewal status.",
+      "properties": {
+        "unit_number": { "type": "string", "description": "Verified tenant's unit number." }
+      },
+      "required": ["unit_number"],
+      "agent_injected": []
+    },
+    "initiate_lease_renewal": {
+      "handler": "initiate_lease_renewal.handler",
+      "description": "Start a lease renewal for the verified tenant after they confirm they want to renew. Returns a renewal ID, the proposed terms and next steps.",
+      "properties": {
+        "unit_number": { "type": "string", "description": "Verified tenant's unit number." },
+        "term_months": { "type": "integer", "description": "Requested renewal term in months, 6 or 12. Default 12." },
+        "call_id": { "type": "string", "description": "Call identifier used for audit." }
+      },
+      "required": ["unit_number"],
+      "agent_injected": ["call_id"]
+    },
+    "log_call_outcome": {
+      "handler": "log_call_outcome.handler",
+      "description": "Record the outcome of this call. Call once before ending or transferring the call.",
+      "properties": {
+        "call_id": { "type": "string", "description": "Call identifier." },
+        "intent": { "type": "string", "description": "Main purpose of the call, for example PayRent, MaintenanceRequest, PolicyQuestion." },
+        "outcome": { "type": "string", "description": "One of resolved, escalated, emergency, unverified, failed, abandoned." },
+        "summary": { "type": "string", "description": "One-sentence summary of what happened." },
+        "unit_number": { "type": "string", "description": "Unit number if the caller was verified." },
+        "tenant_name": { "type": "string", "description": "Tenant name if the caller was verified." }
+      },
+      "required": ["intent", "outcome", "summary"],
+      "agent_injected": ["call_id", "unit_number", "tenant_name"]
+    },
+    "search_policies": {
+      "handler": "app.handler",
+      "lambda": "embedding_service",
+      "description": "Semantic search over the six Keystone Living policy documents (lease terms, rent payment and late fees, maintenance SLAs, community rules, move-out and deposit, emergency procedures). Use for every policy question.",
+      "properties": {
+        "query": { "type": "string", "description": "The caller's question, in their own words." },
+        "top_k": { "type": "integer", "description": "Number of passages to return (1-5). Default 3." }
+      },
+      "required": ["query"],
+      "agent_injected": []
+    }
+  }
+}

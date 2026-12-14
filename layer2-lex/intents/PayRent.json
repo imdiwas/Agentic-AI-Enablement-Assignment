@@ -1,0 +1,171 @@
+{
+  "intentName": "PayRent",
+  "description": "Intent to process rent payment",
+  "sampleUtterances": [
+    {
+      "utterance": "I want to pay my rent"
+    },
+    {
+      "utterance": "I need to make a payment"
+    },
+    {
+      "utterance": "Pay rent"
+    },
+    {
+      "utterance": "I'd like to pay {Amount} for rent"
+    },
+    {
+      "utterance": "Process rent payment"
+    },
+    {
+      "utterance": "Make a rent payment"
+    },
+    {
+      "utterance": "Can I pay my rent now"
+    },
+    {
+      "utterance": "I want to submit a payment"
+    }
+  ],
+  "slotPriorities": [
+    {
+      "priority": 1,
+      "slotName": "UnitNumber"
+    },
+    {
+      "priority": 2,
+      "slotName": "TenantName"
+    },
+    {
+      "priority": 3,
+      "slotName": "Amount"
+    },
+    {
+      "priority": 4,
+      "slotName": "PaymentMethod"
+    }
+  ],
+  "slots": [
+    {
+      "slotName": "UnitNumber",
+      "description": "Tenant's unit number for verification",
+      "slotTypeName": "UnitNumber",
+      "valueElicitationSetting": {
+        "slotConstraint": "Required",
+        "promptSpecification": {
+          "messageGroupsList": [
+            {
+              "message": {
+                "plainTextMessage": {
+                  "value": "What is your unit number?"
+                }
+              }
+            }
+          ],
+          "maxRetries": 2
+        }
+      }
+    },
+    {
+      "slotName": "TenantName",
+      "description": "Full name of the tenant for verification",
+      "slotTypeName": "AMAZON.Person",
+      "valueElicitationSetting": {
+        "slotConstraint": "Required",
+        "promptSpecification": {
+          "messageGroupsList": [
+            {
+              "message": {
+                "plainTextMessage": {
+                  "value": "And what is your full name?"
+                }
+              }
+            }
+          ],
+          "maxRetries": 2
+        }
+      }
+    },
+    {
+      "slotName": "Amount",
+      "description": "Payment amount",
+      "slotTypeName": "AMAZON.Number",
+      "valueElicitationSetting": {
+        "slotConstraint": "Required",
+        "promptSpecification": {
+          "messageGroupsList": [
+            {
+              "message": {
+                "plainTextMessage": {
+                  "value": "How much would you like to pay?"
+                }
+              }
+            }
+          ],
+          "maxRetries": 2
+        }
+      }
+    },
+    {
+      "slotName": "PaymentMethod",
+      "description": "Payment method (card on file, bank account)",
+      "slotTypeName": "AMAZON.AlphaNumeric",
+      "valueElicitationSetting": {
+        "slotConstraint": "Required",
+        "promptSpecification": {
+          "messageGroupsList": [
+            {
+              "message": {
+                "plainTextMessage": {
+                  "value": "Would you like to use your card on file or bank account on file?"
+                }
+              }
+            }
+          ],
+          "maxRetries": 2
+        }
+      }
+    }
+  ],
+  "intentConfirmationSetting": {
+    "promptSpecification": {
+      "messageGroupsList": [
+        {
+          "message": {
+            "plainTextMessage": {
+              "value": "Just to confirm, you want to pay ${Amount} using your {PaymentMethod}. Is that correct?"
+            }
+          }
+        }
+      ],
+      "maxRetries": 2
+    },
+    "declinationResponse": {
+      "messageGroupsList": [
+        {
+          "message": {
+            "plainTextMessage": {
+              "value": "Okay, I've cancelled the payment. How else can I help you?"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "fulfillmentCodeHook": {
+    "enabled": true
+  },
+  "intentClosingSetting": {
+    "closingResponse": {
+      "messageGroupsList": [
+        {
+          "message": {
+            "plainTextMessage": {
+              "value": "Your payment has been processed successfully. You'll receive a confirmation email shortly."
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,27 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+crash.log
+
+# Secrets and local config
+.env
+.env.*
+*.pem
+*.key
+
+# Local backups
+_backup/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

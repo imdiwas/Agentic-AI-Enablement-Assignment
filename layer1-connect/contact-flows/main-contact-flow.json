@@ -1,0 +1,373 @@
+{
+  "Version": "2019-10-30",
+  "StartAction": "CheckBusinessHours",
+  "Metadata": {
+    "entryPointPosition": {
+      "x": 20,
+      "y": 20
+    },
+    "snapToGrid": false,
+    "ActionMetadata": {},
+    "name": "KeystoneLiving-Main-Contact-Flow",
+    "description": "Main contact flow for KEYSAI with business hours check and Lex integration",
+    "type": "contactFlow",
+    "status": "published"
+  },
+  "Actions": [
+    {
+      "Identifier": "CheckBusinessHours",
+      "Type": "CheckHoursOfOperation",
+      "Parameters": {
+        "HoursOfOperationId": "<<HOURS_OF_OPERATION_ID>>"
+      },
+      "Transitions": {
+        "NextAction": "WelcomeMessage",
+        "Conditions": [
+          {
+            "NextAction": "OffHoursMessage",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": ["False"]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "ErrorMessage",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "WelcomeMessage",
+      "Type": "MessageParticipant",
+      "Parameters": {
+        "Text": "Thank you for calling Keystone Living. I'm KEYSAI, your AI assistant. I can help you with rent payments, maintenance requests, lease information, and policy questions. How can I help you today?"
+      },
+      "Transitions": {
+        "NextAction": "InvokeLexBot",
+        "Errors": [
+          {
+            "NextAction": "ErrorMessage",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "InvokeLexBot",
+      "Type": "ConnectParticipantWithLexBot",
+      "Parameters": {
+        "LexBot": {
+          "Name": "KeystoneLiving-KEYSAI-Bot",
+          "Region": "eu-central-1",
+          "Alias": "PROD"
+        },
+        "LexVersion": "V2"
+      },
+      "Transitions": {
+        "NextAction": "CheckLexResult",
+        "Conditions": [],
+        "Errors": [
+          {
+            "NextAction": "ErrorMessage",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "CheckLexResult",
+      "Type": "CheckAttribute",
+      "Parameters": {
+        "Attribute": "LexIntentName",
+        "ComparisonValue": "EmergencyEscalation"
+      },
+      "Transitions": {
+        "NextAction": "EmergencyEscalation",
+        "Conditions": [
+          {
+            "NextAction": "CheckComplete",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": ["Complete"]
+            }
+          },
+          {
+            "NextAction": "GeneralEscalation",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": ["Escalate"]
+            }
+          },
+          {
+            "NextAction": "EmergencyEscalation",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": ["EscalateEmergency"]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "ErrorMessage",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "CheckComplete",
+      "Type": "CheckAttribute",
+      "Parameters": {
+        "Attribute": "LexDialogState",
+        "ComparisonValue": "Fulfilled"
+      },
+      "Transitions": {
+        "NextAction": "ThankYouMessage",
+        "Conditions": [
+          {
+            "NextAction": "InvokeLexBot",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": ["ElicitIntent"]
+            }
+          }
+        ],
+        "Errors": []
+      }
+    },
+    {
+      "Identifier": "EmergencyEscalation",
+      "Type": "UpdateContactAttributes",
+      "Parameters": {
+        "Attributes": [
+          {
+            "Key": "EscalationType",
+            "Value": "Emergency"
+          },
+          {
+            "Key": "Priority",
+            "Value": "Critical"
+          }
+        ]
+      },
+      "Transitions": {
+        "NextAction": "CreateEmergencyCase",
+        "Errors": []
+      }
+    },
+    {
+      "Identifier": "CreateEmergencyCase",
+      "Type": "CreateCase",
+      "Parameters": {
+        "TemplateId": "<<EMERGENCY_CASE_TEMPLATE_ID>>",
+        "Fields": [
+          {
+            "Id": "tenant_name",
+            "Value": "$.Attributes.TenantName"
+          },
+          {
+            "Id": "intent",
+            "Value": "$.Attributes.LexIntentName"
+          },
+          {
+            "Id": "escalation_reason",
+            "Value": "Emergency: Critical safety issue reported"
+          },
+          {
+            "Id": "priority",
+            "Value": "Critical"
+          }
+        ]
+      },
+      "Transitions": {
+        "NextAction": "EmergencyMessage",
+        "Errors": [
+          {
+            "NextAction": "EmergencyMessage",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "EmergencyMessage",
+      "Type": "MessageParticipant",
+      "Parameters": {
+        "Text": "I understand this is an emergency. I'm immediately connecting you to our emergency team. Please stay on the line."
+      },
+      "Transitions": {
+        "NextAction": "TransferToEmergencyQueue",
+        "Errors": []
+      }
+    },
+    {
+      "Identifier": "TransferToEmergencyQueue",
+      "Type": "TransferToQueue",
+      "Parameters": {
+        "QueueId": "<<EMERGENCY_QUEUE_ID>>"
+      },
+      "Transitions": {
+        "NextAction": "EndFlow",
+        "Errors": [
+          {
+            "NextAction": "ErrorMessage",
+            "ErrorType": "QueueAtCapacity"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "GeneralEscalation",
+      "Type": "UpdateContactAttributes",
+      "Parameters": {
+        "Attributes": [
+          {
+            "Key": "EscalationType",
+            "Value": "General"
+          }
+        ]
+      },
+      "Transitions": {
+        "NextAction": "CreateGeneralCase",
+        "Errors": []
+      }
+    },
+    {
+      "Identifier": "CreateGeneralCase",
+      "Type": "CreateCase",
+      "Parameters": {
+        "TemplateId": "<<GENERAL_CASE_TEMPLATE_ID>>",
+        "Fields": [
+          {
+            "Id": "tenant_name",
+            "Value": "$.Attributes.TenantName"
+          },
+          {
+            "Id": "intent",
+            "Value": "$.Attributes.LexIntentName"
+          },
+          {
+            "Id": "escalation_reason",
+            "Value": "$.Attributes.EscalationReason"
+          }
+        ]
+      },
+      "Transitions": {
+        "NextAction": "EscalationMessage",
+        "Errors": [
+          {
+            "NextAction": "EscalationMessage",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "EscalationMessage",
+      "Type": "MessageParticipant",
+      "Parameters": {
+        "Text": "I'll connect you with one of our property managers who can better assist you. Please hold for a moment."
+      },
+      "Transitions": {
+        "NextAction": "TransferToGeneralQueue",
+        "Errors": []
+      }
+    },
+    {
+      "Identifier": "TransferToGeneralQueue",
+      "Type": "TransferToQueue",
+      "Parameters": {
+        "QueueId": "<<GENERAL_QUEUE_ID>>"
+      },
+      "Transitions": {
+        "NextAction": "EndFlow",
+        "Errors": [
+          {
+            "NextAction": "ErrorMessage",
+            "ErrorType": "QueueAtCapacity"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "ThankYouMessage",
+      "Type": "MessageParticipant",
+      "Parameters": {
+        "Text": "Thank you for calling Keystone Living. Is there anything else I can help you with today?"
+      },
+      "Transitions": {
+        "NextAction": "CheckForMoreHelp",
+        "Errors": []
+      }
+    },
+    {
+      "Identifier": "CheckForMoreHelp",
+      "Type": "GetParticipantInput",
+      "Parameters": {
+        "Text": "Say yes if you need more help, or no to end the call.",
+        "MaxDigits": 1,
+        "Timeout": 5
+      },
+      "Transitions": {
+        "NextAction": "InvokeLexBot",
+        "Conditions": [
+          {
+            "NextAction": "GoodbyeMessage",
+            "Condition": {
+              "Operator": "Contains",
+              "Operands": ["no", "No"]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "GoodbyeMessage",
+            "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "GoodbyeMessage",
+      "Type": "MessageParticipant",
+      "Parameters": {
+        "Text": "Thank you for calling Keystone Living. Have a great day!"
+      },
+      "Transitions": {
+        "NextAction": "EndFlow",
+        "Errors": []
+      }
+    },
+    {
+      "Identifier": "OffHoursMessage",
+      "Type": "MessageParticipant",
+      "Parameters": {
+        "Text": "Thank you for calling Keystone Living. Our office hours are Monday through Friday, 9 AM to 6 PM, and Saturday, 10 AM to 4 PM. For emergencies like gas leaks, flooding, structural damage, or break-ins, please call 9-1-1 immediately. For non-emergency maintenance, you can submit a request through our tenant portal or call back during business hours. Thank you."
+      },
+      "Transitions": {
+        "NextAction": "EndFlow",
+        "Errors": []
+      }
+    },
+    {
+      "Identifier": "ErrorMessage",
+      "Type": "MessageParticipant",
+      "Parameters": {
+        "Text": "I'm sorry, we're experiencing technical difficulties. Please try again later or contact our office directly."
+      },
+      "Transitions": {
+        "NextAction": "EndFlow",
+        "Errors": []
+      }
+    },
+    {
+      "Identifier": "EndFlow",
+      "Type": "DisconnectParticipant",
+      "Parameters": {},
+      "Transitions": {}
+    }
+  ]
+}

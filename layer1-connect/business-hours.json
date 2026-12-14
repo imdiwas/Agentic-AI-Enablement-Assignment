@@ -1,0 +1,78 @@
+{
+  "Name": "KeystoneLiving-BusinessHours",
+  "Description": "Keystone Living operating hours for tenant support",
+  "TimeZone": "America/New_York",
+  "Config": [
+    {
+      "Day": "MONDAY",
+      "StartTime": {
+        "Hours": 9,
+        "Minutes": 0
+      },
+      "EndTime": {
+        "Hours": 18,
+        "Minutes": 0
+      }
+    },
+    {
+      "Day": "TUESDAY",
+      "StartTime": {
+        "Hours": 9,
+        "Minutes": 0
+      },
+      "EndTime": {
+        "Hours": 18,
+        "Minutes": 0
+      }
+    },
+    {
+      "Day": "WEDNESDAY",
+      "StartTime": {
+        "Hours": 9,
+        "Minutes": 0
+      },
+      "EndTime": {
+        "Hours": 18,
+        "Minutes": 0
+      }
+    },
+    {
+      "Day": "THURSDAY",
+      "StartTime": {
+        "Hours": 9,
+        "Minutes": 0
+      },
+      "EndTime": {
+        "Hours": 18,
+        "Minutes": 0
+      }
+    },
+    {
+      "Day": "FRIDAY",
+      "StartTime": {
+        "Hours": 9,
+        "Minutes": 0
+      },
+      "EndTime": {
+        "Hours": 18,
+        "Minutes": 0
+      }
+    },
+    {
+      "Day": "SATURDAY",
+      "StartTime": {
+        "Hours": 10,
+        "Minutes": 0
+      },
+      "EndTime": {
+        "Hours": 16,
+        "Minutes": 0
+      }
+    }
+  ],
+  "Tags": {
+    "Project": "KEYSAI",
+    "Environment": "Production",
+    "CostCenter": "KeystoneLiving"
+  }
+}

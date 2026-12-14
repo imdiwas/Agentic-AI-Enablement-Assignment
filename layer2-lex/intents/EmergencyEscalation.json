@@ -1,0 +1,78 @@
+{
+  "intentName": "EmergencyEscalation",
+  "description": "Intent for emergency escalation with ZERO slots - immediate escalation",
+  "sampleUtterances": [
+    {
+      "utterance": "I have a gas leak"
+    },
+    {
+      "utterance": "There's flooding in my unit"
+    },
+    {
+      "utterance": "My apartment is flooding"
+    },
+    {
+      "utterance": "I smell gas"
+    },
+    {
+      "utterance": "There's water everywhere"
+    },
+    {
+      "utterance": "Structural damage"
+    },
+    {
+      "utterance": "The ceiling is falling"
+    },
+    {
+      "utterance": "Break in"
+    },
+    {
+      "utterance": "Someone broke into my apartment"
+    },
+    {
+      "utterance": "Emergency"
+    },
+    {
+      "utterance": "This is an emergency"
+    },
+    {
+      "utterance": "I need help immediately"
+    },
+    {
+      "utterance": "Water is leaking from the ceiling"
+    },
+    {
+      "utterance": "Major water leak"
+    },
+    {
+      "utterance": "Gas smell"
+    }
+  ],
+  "slots": [],
+  "slotPriorities": [],
+  "intentConfirmationSetting": null,
+  "fulfillmentCodeHook": {
+    "enabled": false
+  },
+  "intentClosingSetting": {
+    "closingResponse": {
+      "messageGroupsList": [
+        {
+          "message": {
+            "plainTextMessage": {
+              "value": "I understand this is an emergency. Connecting you to our emergency team immediately."
+            }
+          }
+        }
+      ]
+    },
+    "nextStep": {
+      "dialogAction": {
+        "type": "EscalateEmergency"
+      }
+    }
+  },
+  "dialogCodeHook": {
+    "enabled": false
+  }
+}
