@@ -1,198 +1,88 @@
-# Amazon Connect Instance and Resources
+# Layer 1: Amazon Connect - instance, hours, general + emergency queues, contact flow, phone number.
 
-# Amazon Connect Instance
+# Prompts are spoken with Amazon Polly neural voices: Connect's default voice (Joanna)
+# auto-resolves to the neural engine, and the Lex locale uses Joanna neural.
 resource "aws_connect_instance" "keysai" {
-  identity_management_type = "CONNECT_MANAGED"
-  inbound_calls_enabled    = true
-  instance_alias           = "${local.prefix}-connect"
-  outbound_calls_enabled   = false
-
-  tags = merge(local.common_tags, {
-    Name = "${local.prefix}-connect-instance"
-  })
+  instance_alias                   = local.prefix_lower # Connect stores the alias in lower case
+  identity_management_type         = "CONNECT_MANAGED"
+  inbound_calls_enabled            = true
+  outbound_calls_enabled           = true # lets the CCP softphone dial the tenant line for test calls
+  contact_flow_logs_enabled        = true
+  contact_lens_enabled             = false
+  auto_resolve_best_voices_enabled = true
 }
 
-# Enable Contact Lens (for call recording and analytics)
-resource "aws_connect_instance_storage_config" "call_recordings" {
-  instance_id   = aws_connect_instance.keysai.id
-  resource_type = "CALL_RECORDINGS"
+resource "aws_connect_hours_of_operation" "business" {
+  instance_id = aws_connect_instance.keysai.id
+  name        = "${local.prefix}-business-hours"
+  description = "Mon-Fri 9:00-18:00, Sat 10:00-16:00, closed Sunday"
+  time_zone   = var.business_timezone
 
-  storage_config {
-    storage_type = "S3"
-
-    s3_config {
-      bucket_name   = aws_s3_bucket.connect_data.id
-      bucket_prefix = "CallRecordings"
-
-      encryption_config {
-        encryption_type = "KMS"
-        key_id          = aws_kms_key.connect.arn
+  dynamic "config" {
+    for_each = { MONDAY = [9, 18], TUESDAY = [9, 18], WEDNESDAY = [9, 18], THURSDAY = [9, 18], FRIDAY = [9, 18], SATURDAY = [10, 16] }
+    content {
+      day = config.key
+      start_time {
+        hours   = config.value[0]
+        minutes = 0
+      }
+      end_time {
+        hours   = config.value[1]
+        minutes = 0
       }
     }
   }
 }
 
-# S3 Bucket for Connect Data
-resource "aws_s3_bucket" "connect_data" {
-  bucket = "${local.prefix}-connect-data"
-
-  tags = merge(local.common_tags, {
-    Name = "${local.prefix}-connect-data"
-  })
-}
-
-# S3 Bucket Versioning
-resource "aws_s3_bucket_versioning" "connect_data" {
-  bucket = aws_s3_bucket.connect_data.id
-
-  versioning_configuration {
-    status = "Enabled"
-  }
-}
-
-# S3 Bucket Encryption
-resource "aws_s3_bucket_server_side_encryption_configuration" "connect_data" {
-  bucket = aws_s3_bucket.connect_data.id
-
-  rule {
-    apply_server_side_encryption_by_default {
-      sse_algorithm     = "aws:kms"
-      kms_master_key_id = aws_kms_key.connect.arn
-    }
-  }
-}
-
-# S3 Bucket Public Access Block
-resource "aws_s3_bucket_public_access_block" "connect_data" {
-  bucket = aws_s3_bucket.connect_data.id
-
-  block_public_acls       = true
-  block_public_policy     = true
-  ignore_public_acls      = true
-  restrict_public_buckets = true
-}
-
-# KMS Key for Connect Encryption
-resource "aws_kms_key" "connect" {
-  description             = "KMS key for ${local.prefix} Connect encryption"
-  deletion_window_in_days = 7
-  enable_key_rotation     = true
-
-  tags = local.common_tags
-}
-
-resource "aws_kms_alias" "connect" {
-  name          = "alias/${local.prefix}-connect"
-  target_key_id = aws_kms_key.connect.key_id
-}
-
-# Connect Hours of Operation - Business Hours
-resource "aws_connect_hours_of_operation" "business_hours" {
+resource "aws_connect_hours_of_operation" "always" {
   instance_id = aws_connect_instance.keysai.id
-  name        = "${local.prefix}-business-hours"
-  description = "Monday to Friday 9AM-6PM, Saturday 10AM-4PM"
-  time_zone   = "America/New_York"
+  name        = "${local.prefix}-24x7"
+  description = "Emergency queue: always open"
+  time_zone   = var.business_timezone
 
-  config {
-    day = "MONDAY"
-    end_time {
-      hours   = 18
-      minutes = 0
-    }
-    start_time {
-      hours   = 9
-      minutes = 0
+  dynamic "config" {
+    for_each = toset(["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"])
+    content {
+      day = config.value
+      start_time {
+        hours   = 0
+        minutes = 0
+      }
+      end_time {
+        hours   = 23
+        minutes = 59
+      }
     }
   }
-
-  config {
-    day = "TUESDAY"
-    end_time {
-      hours   = 18
-      minutes = 0
-    }
-    start_time {
-      hours   = 9
-      minutes = 0
-    }
-  }
-
-  config {
-    day = "WEDNESDAY"
-    end_time {
-      hours   = 18
-      minutes = 0
-    }
-    start_time {
-      hours   = 9
-      minutes = 0
-    }
-  }
-
-  config {
-    day = "THURSDAY"
-    end_time {
-      hours   = 18
-      minutes = 0
-    }
-    start_time {
-      hours   = 9
-      minutes = 0
-    }
-  }
-
-  config {
-    day = "FRIDAY"
-    end_time {
-      hours   = 18
-      minutes = 0
-    }
-    start_time {
-      hours   = 9
-      minutes = 0
-    }
-  }
-
-  config {
-    day = "SATURDAY"
-    end_time {
-      hours   = 16
-      minutes = 0
-    }
-    start_time {
-      hours   = 10
-      minutes = 0
-    }
-  }
-
-  tags = local.common_tags
 }
 
-# Connect Queue - General
 resource "aws_connect_queue" "general" {
   instance_id           = aws_connect_instance.keysai.id
-  name                  = "${local.prefix}-general-queue"
-  description           = "General tenant support queue"
-  hours_of_operation_id = aws_connect_hours_of_operation.business_hours.hours_of_operation_id
+  name                  = "${local.prefix}-general"
+  description           = "Routine tenant requests escalated to a property manager"
+  hours_of_operation_id = aws_connect_hours_of_operation.business.hours_of_operation_id
 
-  tags = local.common_tags
+  # Default outbound queue of the property-managers routing profile; CCP calls need a caller ID.
+  dynamic "outbound_caller_config" {
+    for_each = var.claim_phone_number ? [1] : []
+    content {
+      outbound_caller_id_name      = "Keystone Living"
+      outbound_caller_id_number_id = aws_connect_phone_number.main[0].id
+    }
+  }
 }
 
-# Connect Queue - Emergency
 resource "aws_connect_queue" "emergency" {
   instance_id           = aws_connect_instance.keysai.id
-  name                  = "${local.prefix}-emergency-queue"
-  description           = "Emergency escalation queue"
-  hours_of_operation_id = aws_connect_hours_of_operation.business_hours.hours_of_operation_id
-
-  tags = local.common_tags
+  name                  = "${local.prefix}-emergency"
+  description           = "Gas leak, flooding, structural damage, break-in"
+  hours_of_operation_id = aws_connect_hours_of_operation.always.hours_of_operation_id
 }
 
-# Connect Routing Profile
-resource "aws_connect_routing_profile" "agent" {
+resource "aws_connect_routing_profile" "property_managers" {
   instance_id               = aws_connect_instance.keysai.id
-  name                      = "${local.prefix}-agent-routing"
-  description               = "Routing profile for escalated calls"
+  name                      = "${local.prefix}-property-managers"
+  description               = "Staff who take escalated calls (emergencies first)"
   default_outbound_queue_id = aws_connect_queue.general.queue_id
 
   media_concurrencies {
@@ -204,88 +94,76 @@ resource "aws_connect_routing_profile" "agent" {
     channel  = "VOICE"
     delay    = 0
     priority = 1
-    queue_id = aws_connect_queue.general.queue_id
+    queue_id = aws_connect_queue.emergency.queue_id
   }
 
   queue_configs {
     channel  = "VOICE"
     delay    = 0
     priority = 2
-    queue_id = aws_connect_queue.emergency.queue_id
+    queue_id = aws_connect_queue.general.queue_id
   }
-
-  tags = local.common_tags
 }
 
-# Lambda Permission for Connect to Invoke Lambda Functions
-resource "aws_lambda_permission" "connect_invocation" {
-  for_each = {
-    verify_tenant              = aws_lambda_function.verify_tenant.function_name
-    process_rent_payment       = aws_lambda_function.process_rent_payment.function_name
-    get_payment_history        = aws_lambda_function.get_payment_history.function_name
-    submit_maintenance_request = aws_lambda_function.submit_maintenance_request.function_name
-    check_maintenance_status   = aws_lambda_function.check_maintenance_status.function_name
-    get_lease_details          = aws_lambda_function.get_lease_details.function_name
-    initiate_lease_renewal     = aws_lambda_function.initiate_lease_renewal.function_name
-    log_call_outcome           = aws_lambda_function.log_call_outcome.function_name
-  }
+# Lex bot and Lambda functions must be associated with the instance before the flow uses them.
+resource "awscc_connect_integration_association" "lex" {
+  instance_id      = aws_connect_instance.keysai.arn
+  integration_type = "LEX_BOT"
+  integration_arn  = awscc_lex_bot_alias.live.arn
+}
 
-  statement_id  = "AllowConnectInvocation-${each.key}"
+resource "aws_connect_lambda_function_association" "escalation" {
+  instance_id  = aws_connect_instance.keysai.id
+  function_arn = aws_lambda_function.connect_escalation.arn
+}
+
+resource "aws_lambda_permission" "connect_invoke_escalation" {
+  statement_id  = "AllowConnect"
   action        = "lambda:InvokeFunction"
-  function_name = each.value
+  function_name = aws_lambda_function.connect_escalation.function_name
   principal     = "connect.amazonaws.com"
   source_arn    = aws_connect_instance.keysai.arn
 }
 
-# Associate Lex Bot with Connect Instance
-# Note: Create bot alias first via Console/CLI, then run this association
-# Uncomment after bot alias is created:
-#
-# resource "aws_connect_bot_association" "keysai" {
-#   instance_id = aws_connect_instance.keysai.id
-#
-#   lex_bot {
-#     lex_region = var.aws_region
-#     name       = aws_lexv2models_bot.keysai.name
-#   }
-# }
-
-# Connect Lambda Function Association
-resource "aws_connect_lambda_function_association" "tools" {
-  for_each = {
-    verify_tenant              = aws_lambda_function.verify_tenant.arn
-    process_rent_payment       = aws_lambda_function.process_rent_payment.arn
-    get_payment_history        = aws_lambda_function.get_payment_history.arn
-    submit_maintenance_request = aws_lambda_function.submit_maintenance_request.arn
-    check_maintenance_status   = aws_lambda_function.check_maintenance_status.arn
-    get_lease_details          = aws_lambda_function.get_lease_details.arn
-    initiate_lease_renewal     = aws_lambda_function.initiate_lease_renewal.arn
-    log_call_outcome           = aws_lambda_function.log_call_outcome.arn
-  }
-
-  function_arn = each.value
-  instance_id  = aws_connect_instance.keysai.id
+resource "awscc_connect_integration_association" "cases" {
+  count            = var.associate_cases_with_connect ? 1 : 0
+  instance_id      = aws_connect_instance.keysai.arn
+  integration_type = "CASES_DOMAIN"
+  integration_arn  = awscc_cases_domain.keysai.domain_arn
+  tags             = local.cc_tags
 }
 
-# Note: Contact Flows are complex JSON structures that are typically created
-# in the Connect console and then exported. They should be stored as JSON files
-# and imported into Terraform using aws_connect_contact_flow resource.
-# Example structure:
-#
-# resource "aws_connect_contact_flow" "main" {
-#   instance_id = aws_connect_instance.keysai.id
-#   name        = "${local.prefix}-main-flow"
-#   description = "Main contact flow for KEYSAI"
-#   type        = "CONTACT_FLOW"
-#   content     = file("${path.module}/contact_flows/main_flow.json")
-#   
-#   tags = local.common_tags
-# }
+resource "aws_connect_contact_flow" "main" {
+  instance_id = aws_connect_instance.keysai.id
+  name        = "${local.prefix}-main-inbound"
+  description = "Hours check -> KEYSAI (Lex + agent) -> Complete / Escalate / EscalateEmergency"
+  type        = "CONTACT_FLOW"
+  content = templatefile("${local.repo_root}/layer1-connect/contact_flow.json.tftpl", {
+    business_hours_arn    = aws_connect_hours_of_operation.business.arn
+    lex_alias_arn         = awscc_lex_bot_alias.live.arn
+    general_queue_arn     = aws_connect_queue.general.arn
+    emergency_queue_arn   = aws_connect_queue.emergency.arn
+    escalation_lambda_arn = aws_lambda_function.connect_escalation.arn
+  })
 
-# CloudWatch Log Group for Connect
-resource "aws_cloudwatch_log_group" "connect" {
-  name              = "/aws/connect/${local.prefix}"
-  retention_in_days = 7
+  depends_on = [
+    awscc_connect_integration_association.lex,
+    aws_connect_lambda_function_association.escalation,
+    aws_lambda_permission.connect_invoke_escalation,
+  ]
+}
 
-  tags = local.common_tags
+resource "aws_connect_phone_number" "main" {
+  count        = var.claim_phone_number ? 1 : 0
+  target_arn   = aws_connect_instance.keysai.arn
+  country_code = var.phone_country_code
+  type         = var.phone_number_type
+  description  = "${local.prefix} tenant line"
+}
+
+resource "aws_connect_phone_number_contact_flow_association" "main" {
+  count           = var.claim_phone_number ? 1 : 0
+  instance_id     = aws_connect_instance.keysai.id
+  phone_number_id = aws_connect_phone_number.main[0].id
+  contact_flow_id = aws_connect_contact_flow.main.contact_flow_id
 }

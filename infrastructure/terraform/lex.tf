@@ -1,157 +1,305 @@
-# Amazon Lex V2 Bot for KEYSAI NLU
-
-# Note: Lex V2 resources in Terraform are complex and verbose.
-# This provides the core structure. Full intent/slot definitions would be very large.
-# Consider using AWS Console or CLI for initial bot creation, then import to Terraform.
-
-# Lex Bot
-resource "aws_lexv2models_bot" "keysai" {
-  name                        = "${local.prefix}-bot"
-  description                 = "KEYSAI - Keystone Living AI Voice Agent"
-  idle_session_ttl_in_seconds = 300
-  role_arn                    = aws_iam_role.lex.arn
-
-  data_privacy {
-    child_directed = false
-  }
-
-  tags = local.common_tags
-}
-
-# Lex Bot Locale (US English)
-resource "aws_lexv2models_bot_locale" "en_us" {
-  bot_id      = aws_lexv2models_bot.keysai.id
-  bot_version = "DRAFT"
-  locale_id   = "en_US"
-
-  n_lu_intent_confidence_threshold = 0.40
-
-  voice_settings {
-    voice_id = "Joanna" # Amazon Polly Neural TTS voice
-    engine   = "neural"
-  }
-
-  description = "English (US) locale for KEYSAI"
-}
-
-# Bot Version (DRAFT initially)
-resource "aws_lexv2models_bot_version" "keysai_v1" {
-  bot_id = aws_lexv2models_bot.keysai.id
-
-  locale_specification = {
-    en_US = {
-      source_bot_version = "DRAFT"
-    }
-  }
-
-  description = "Version 1 of KEYSAI bot"
-
-  depends_on = [aws_lexv2models_bot_locale.en_us]
-}
-
-# Note: Bot Alias creation via Terraform has issues in AWS provider v5.0
-# Create the alias manually via Console or CLI after bot version is created:
-#
-# aws lexv2-models create-bot-alias \
-#   --bot-id <bot-id> \
-#   --bot-alias-name production \
-#   --bot-version <version-number>
+# Layer 2: Lex V2 bot built from layer2-lex/intents.json. Voice output uses Amazon
+# Polly neural TTS (a separate model from the Claude reasoning model).
 
 locals {
-  lex_alias_config = {
-    bot_alias_name = "production"
-    description    = "Production alias for KEYSAI"
-    bot_version    = "1"
+  lex = jsondecode(file("${local.repo_root}/layer2-lex/intents.json"))
 
-    locale_settings = {
-      en_US = {
-        enabled              = true
-        code_hook_lambda_arn = aws_lambda_function.lex_fulfillment.arn
-        code_hook_version    = "1.0"
+  # CloudFormation property names (the bot is created through a CloudFormation stack, see below).
+  # When fulfillment updates are active, Lex requires StartResponse, UpdateResponse and
+  # TimeoutInSeconds; without UpdateResponse the locale build fails.
+  fulfillment_hook = {
+    Enabled = true
+    FulfillmentUpdatesSpecification = {
+      Active           = true
+      TimeoutInSeconds = 30
+      StartResponse = {
+        DelayInSeconds = 3
+        AllowInterrupt = true
+        MessageGroups  = [{ Message = { PlainTextMessage = { Value = "One moment." } } }]
+      }
+      UpdateResponse = {
+        FrequencyInSeconds = 10
+        AllowInterrupt     = true
+        MessageGroups      = [{ Message = { PlainTextMessage = { Value = "Still working on that." } } }]
       }
     }
   }
+
+  # Null properties are dropped: CloudFormation templates do not accept null values.
+  lex_intents = [
+    for intent in local.lex.intents : { for k, v in {
+      Name                  = intent.name
+      Description           = intent.description
+      ParentIntentSignature = try(intent.parent_intent_signature, null)
+      SampleUtterances      = length(intent.utterances) > 0 ? [for u in intent.utterances : { Utterance = u }] : null
+      FulfillmentCodeHook   = local.fulfillment_hook
+    } : k => v if v != null }
+  ]
+
+  cfn_tags = [for k, v in local.tags : { Key = k, Value = v }]
 }
 
-# Lambda Function for Lex Fulfillment
-resource "aws_lambda_function" "lex_fulfillment" {
-  filename         = "placeholder_lambda.zip"
-  function_name    = "${local.prefix}-lex-fulfillment"
-  role             = aws_iam_role.lambda_execution.arn
-  handler          = "index.handler"
-  runtime          = "python3.11"
+# ---------------------------------------------------------------- fulfillment Lambdas
+data "archive_file" "fulfillment" {
+  type        = "zip"
+  source_dir  = "${local.repo_root}/layer2-lex/fulfillment"
+  output_path = "${path.module}/.build/fulfillment.zip"
+  excludes    = ["__pycache__", "**/__pycache__/**", "*.pyc"]
+}
+
+resource "aws_iam_role" "fulfillment" {
+  name               = "${local.prefix}-lex-fulfillment-role"
+  assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
+}
+
+data "aws_iam_policy_document" "fulfillment" {
+  statement {
+    sid       = "InvokeAgent"
+    actions   = ["bedrock-agentcore:InvokeAgentRuntime"]
+    resources = [aws_bedrockagentcore_agent_runtime.keysai.agent_runtime_arn, "${aws_bedrockagentcore_agent_runtime.keysai.agent_runtime_arn}/*"]
+  }
+  statement {
+    sid       = "ConnectCases"
+    actions   = ["cases:CreateCase", "cases:CreateRelatedItem"]
+    resources = ["${awscc_cases_domain.keysai.domain_arn}", "${awscc_cases_domain.keysai.domain_arn}/*"]
+  }
+  statement {
+    sid       = "LogEmergencyOutcome"
+    actions   = ["lambda:InvokeFunction"]
+    resources = [aws_lambda_function.tools["log_call_outcome"].arn]
+  }
+}
+
+resource "aws_iam_role_policy" "fulfillment" {
+  name   = "keysai-fulfillment"
+  role   = aws_iam_role.fulfillment.id
+  policy = data.aws_iam_policy_document.fulfillment.json
+}
+
+resource "aws_iam_role_policy_attachment" "fulfillment_logs" {
+  role       = aws_iam_role.fulfillment.name
+  policy_arn = "arn:${local.partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+resource "aws_iam_role_policy_attachment" "fulfillment_xray" {
+  role       = aws_iam_role.fulfillment.name
+  policy_arn = "arn:${local.partition}:iam::aws:policy/AWSXRayDaemonWriteAccess"
+}
+
+locals {
+  case_env = {
+    CASES_DOMAIN_ID         = awscc_cases_domain.keysai.domain_id
+    CASE_TEMPLATE_GENERAL   = awscc_cases_template.general.template_id
+    CASE_TEMPLATE_EMERGENCY = awscc_cases_template.emergency.template_id
+    CASE_FIELD_IDS          = jsonencode({ for k, f in awscc_cases_field.keysai : k => f.field_id })
+    CONNECT_INSTANCE_ARN    = aws_connect_instance.keysai.arn
+    METRIC_NAMESPACE        = "KEYSAI"
+  }
+}
+
+resource "aws_cloudwatch_log_group" "lex_bridge" {
+  name              = "/aws/lambda/${local.prefix}-lex-bridge"
+  retention_in_days = local.log_retention_days
+}
+
+resource "aws_lambda_function" "lex_bridge" {
+  function_name    = "${local.prefix}-lex-bridge"
+  description      = "Lex V2 fulfillment: sends each caller turn to the KEYSAI agent on AgentCore Runtime"
+  role             = aws_iam_role.fulfillment.arn
+  runtime          = "python3.13"
+  architectures    = ["arm64"]
+  handler          = "lex_bridge.handler"
+  filename         = data.archive_file.fulfillment.output_path
+  source_code_hash = data.archive_file.fulfillment.output_base64sha256
   timeout          = 30
-  memory_size      = 512
-  source_code_hash = filebase64sha256("placeholder_lambda.zip")
+  memory_size      = 256
 
   environment {
-    variables = {
-      AGENT_RUNTIME_ENDPOINT = "placeholder" # Will be updated after ECS deployment
-      ENVIRONMENT            = var.environment
-    }
-  }
-
-  logging_config {
-    log_format = "JSON"
-    log_group  = aws_cloudwatch_log_group.lambda_tools.name
+    variables = merge(local.case_env, {
+      AGENT_RUNTIME_ARN         = aws_bedrockagentcore_agent_runtime.keysai.agent_runtime_arn
+      LOG_CALL_OUTCOME_FUNCTION = aws_lambda_function.tools["log_call_outcome"].function_name
+    })
   }
 
   tracing_config {
-    mode = var.enable_xray ? "Active" : "PassThrough"
+    mode = "Active"
   }
 
-  tags = merge(local.common_tags, {
-    Name = "${local.prefix}-lex-fulfillment"
+  depends_on = [aws_cloudwatch_log_group.lex_bridge, aws_iam_role_policy_attachment.fulfillment_logs]
+}
+
+resource "aws_cloudwatch_log_group" "connect_escalation" {
+  name              = "/aws/lambda/${local.prefix}-connect-escalation"
+  retention_in_days = local.log_retention_days
+}
+
+resource "aws_lambda_function" "connect_escalation" {
+  function_name    = "${local.prefix}-connect-escalation"
+  description      = "Creates Connect Cases for escalations made by the contact flow (after hours, errors)"
+  role             = aws_iam_role.fulfillment.arn
+  runtime          = "python3.13"
+  architectures    = ["arm64"]
+  handler          = "connect_escalation.handler"
+  filename         = data.archive_file.fulfillment.output_path
+  source_code_hash = data.archive_file.fulfillment.output_base64sha256
+  timeout          = 8
+  memory_size      = 256
+
+  environment {
+    variables = local.case_env
+  }
+
+  tracing_config {
+    mode = "Active"
+  }
+
+  depends_on = [aws_cloudwatch_log_group.connect_escalation, aws_iam_role_policy_attachment.fulfillment_logs]
+}
+
+# ---------------------------------------------------------------- bot
+data "aws_iam_policy_document" "lex_assume" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "Service"
+      identifiers = ["lexv2.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "lex" {
+  name               = "${local.prefix}-lex-role"
+  assume_role_policy = data.aws_iam_policy_document.lex_assume.json
+}
+
+resource "aws_cloudwatch_log_group" "lex_conversations" {
+  name              = "/aws/lex/${local.prefix}-KEYSAI"
+  retention_in_days = local.log_retention_days
+}
+
+resource "aws_iam_role_policy" "lex" {
+  name = "polly-and-conversation-logs"
+  role = aws_iam_role.lex.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      { Effect = "Allow", Action = ["polly:SynthesizeSpeech"], Resource = "*" },
+      {
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "${aws_cloudwatch_log_group.lex_conversations.arn}:*"
+      },
+    ]
+  })
+}
+
+# The bot is a CloudFormation stack rather than awscc_lex_bot. BotLocales is write-only in the
+# AWS::Lex::Bot schema, and awscc (1.112) replaces the whole bot_locales set with the empty
+# Cloud Control read after create/update, so every apply fails with "inconsistent result
+# after apply". CloudFormation handles write-only properties itself.
+resource "aws_cloudformation_stack" "lex_bot" {
+  name       = "${local.prefix}-lex-bot"
+  on_failure = "DELETE"
+
+  template_body = jsonencode({
+    AWSTemplateFormatVersion = "2010-09-09"
+    Description              = "KEYSAI Lex V2 bot (managed by Terraform, infrastructure/terraform/lex.tf)"
+    Resources = {
+      Bot = {
+        Type = "AWS::Lex::Bot"
+        Properties = {
+          Name                    = "${local.prefix}-KEYSAI"
+          Description             = "KEYSAI - Keystone Living tenant voice assistant"
+          RoleArn                 = aws_iam_role.lex.arn
+          IdleSessionTTLInSeconds = 300
+          AutoBuildBotLocales     = true
+          DataPrivacy             = { ChildDirected = false }
+
+          BotLocales = [{
+            LocaleId               = local.lex.locale_id
+            Description            = "English (US)"
+            NluConfidenceThreshold = local.lex.nlu_confidence_threshold
+            VoiceSettings          = { VoiceId = var.polly_voice_id, Engine = local.lex.voice.engine }
+            Intents                = local.lex_intents
+          }]
+
+          TestBotAliasSettings = {
+            BotAliasLocaleSettings = [{
+              LocaleId = local.lex.locale_id
+              BotAliasLocaleSetting = {
+                Enabled = true
+                CodeHookSpecification = {
+                  LambdaCodeHook = { CodeHookInterfaceVersion = "1.0", LambdaArn = aws_lambda_function.lex_bridge.arn }
+                }
+              }
+            }]
+          }
+
+          BotTags          = local.cfn_tags
+          TestBotAliasTags = local.cfn_tags
+        }
+      }
+    }
+    Outputs = {
+      BotId  = { Value = { Ref = "Bot" } }
+      BotArn = { Value = { "Fn::GetAtt" = ["Bot", "Arn"] } }
+    }
   })
 
+  timeouts {
+    create = "30m"
+    update = "30m"
+    delete = "30m"
+  }
+
+  depends_on = [aws_iam_role_policy.lex]
+}
+
+resource "awscc_lex_bot_version" "keysai" {
+  bot_id      = aws_cloudformation_stack.lex_bot.outputs["BotId"]
+  description = "KEYSAI release"
+  bot_version_locale_specification = [{
+    locale_id                  = local.lex.locale_id
+    bot_version_locale_details = { source_bot_version = "DRAFT" }
+  }]
+
   lifecycle {
-    ignore_changes = [filename, source_code_hash]
+    create_before_destroy = true
+    replace_triggered_by  = [aws_cloudformation_stack.lex_bot]
   }
 }
 
-# Lambda Permission for Lex to Invoke
-resource "aws_lambda_permission" "lex_invocation" {
-  statement_id  = "AllowExecutionFromLex"
-  action        = "lambda:InvokeFunction"
-  function_name = aws_lambda_function.lex_fulfillment.function_name
-  principal     = "lexv2.amazonaws.com"
-  source_arn    = "${aws_lexv2models_bot.keysai.arn}/*"
+resource "awscc_lex_bot_alias" "live" {
+  bot_id         = aws_cloudformation_stack.lex_bot.outputs["BotId"]
+  bot_alias_name = "live"
+  bot_version    = awscc_lex_bot_version.keysai.bot_version
+  description    = "Alias used by the Connect contact flow"
+  bot_alias_tags = local.cc_tags
+
+  bot_alias_locale_settings = [{
+    locale_id = local.lex.locale_id
+    bot_alias_locale_setting = {
+      enabled = true
+      code_hook_specification = {
+        lambda_code_hook = { code_hook_interface_version = "1.0", lambda_arn = aws_lambda_function.lex_bridge.arn }
+      }
+    }
+  }]
+
+  conversation_log_settings = {
+    text_log_settings = [{
+      enabled = true
+      destination = {
+        cloudwatch = { cloudwatch_log_group_arn = aws_cloudwatch_log_group.lex_conversations.arn, log_prefix = "live/" }
+      }
+    }]
+  }
 }
 
-# Note: Individual intents (PayRent, GetPaymentHistory, etc.) should be created
-# via AWS Console or CLI due to complexity, then imported into Terraform state.
-# Each intent requires:
-# - Sample utterances
-# - Slot types and slots
-# - Fulfillment configuration
-# - Confirmation prompts
-# 
-# Example intent structure (not deployable as-is, for reference):
-# resource "aws_lexv2models_intent" "pay_rent" {
-#   bot_id      = aws_lexv2models_bot.keysai.id
-#   bot_version = "DRAFT"
-#   locale_id   = "en_US"
-#   intent_name = "PayRent"
-#   
-#   sample_utterances {
-#     utterance = "I want to pay my rent"
-#   }
-#   sample_utterances {
-#     utterance = "Pay rent"
-#   }
-#   sample_utterances {
-#     utterance = "I need to make a payment"
-#   }
-#   
-#   fulfillment_code_hook {
-#     enabled = true
-#   }
-# }
-
-# CloudWatch Log Group for Lex
-resource "aws_cloudwatch_log_group" "lex" {
-  name              = "/aws/lex/${local.prefix}"
-  retention_in_days = 7
-
-  tags = local.common_tags
+resource "aws_lambda_permission" "lex_invoke_bridge" {
+  statement_id  = "AllowLexV2"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.lex_bridge.function_name
+  principal     = "lexv2.amazonaws.com"
+  source_arn    = "arn:${local.partition}:lex:${local.region}:${local.account_id}:bot-alias/${aws_cloudformation_stack.lex_bot.outputs["BotId"]}/*"
 }

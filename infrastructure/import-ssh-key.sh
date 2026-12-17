@@ -46,6 +46,7 @@ echo "Importing SSH key to AWS..."
 aws ec2 import-key-pair \
     --key-name "$KEY_NAME" \
     --public-key-material "fileb://$PUBLIC_KEY_PATH" \
+    --tag-specifications 'ResourceType=key-pair,Tags=[{Key=Name,Value=keystoneliving-vectordb},{Key=Creator,Value=Diwas},{Key=Project,Value="Diwas Keystone Living"}]' \
     --region "$REGION"
 
 echo ""

@@ -1,307 +1,86 @@
-# Terraform Infrastructure Deployment
+# KEYSAI infrastructure (Terraform)
 
-## Quick Start
+One Terraform root creates the whole stack in one region (default `eu-central-1`).
+All names start with `<name_prefix>-KeystoneLiving`. ECR repositories are lowercase,
+and the AgentCore Runtime name uses underscores because those resources don't allow
+uppercase letters or hyphens.
 
-### Prerequisites
-1. **Terraform** installed (>= 1.0)
-   - Download: https://www.terraform.io/downloads
-   - Verify: `terraform --version`
+| File | What it creates |
+|---|---|
+| `network.tf` | VPC, one public subnet, security groups (Qdrant reachable only from the embedding Lambda). No NAT gateway. |
+| `dynamodb.tf` | Tenants, Leases, Payments, Maintenance, CallLogs, Sessions (on-demand) |
+| `tools.tf` | 8 tool Lambdas from `layer3-tools/src`, fault-injection SSM parameter |
+| `vectordb.tf` | Qdrant on EC2 **t3.micro** (Amazon Linux 2023, Docker) |
+| `embedding.tf` | ECR repo + Lambda container image with the self-hosted bge-small model (also the `search_policies` tool) |
+| `gateway.tf` | AgentCore Gateway (MCP, AWS_IAM auth) with one Lambda target per tool |
+| `guardrail.tf` | Bedrock Guardrail (denied topics from `layer5-guardrails/denied_topics.json`) |
+| `agent_runtime.tf` | ECR repo + AgentCore Runtime for the KEYSAI container |
+| `lex.tf` | Lex V2 bot (intents from `layer2-lex/intents.json`), version, `live` alias, fulfillment Lambdas |
+| `cases.tf` | Connect Cases domain, fields, layout, general + emergency templates |
+| `connect.tf` | Connect instance, business hours, 24x7 hours, general + emergency queues, contact flow, phone number |
+| `observability.tf` | SNS email alerts, CloudWatch alarms, dashboard, saved Logs Insights queries, $30 budget |
 
-2. **AWS CLI** configured
-   - Install: https://aws.amazon.com/cli/
-   - Configure: `aws configure`
-   - Verify: `aws sts get-caller-identity`
+## Before you apply
 
-3. **Your AWS credentials** with appropriate permissions
+1. **AWS credentials.** Run `aws sts get-caller-identity`. It must succeed for the account you want to use.
+2. **Bedrock model access.** In the Bedrock console (eu-central-1), confirm you can use
+   *Claude Haiku 4.5*. Anthropic models ask for a one-time use-case form. The default model ID is the
+   EU cross-region profile `eu.anthropic.claude-haiku-4-5-20251001-v1:0`.
+3. **SSH key (optional).** `terraform.tfvars` names the key pair `keystoneliving-vectordb`.
+   It must exist in the same region (`bash infrastructure/import-ssh-key.sh`). Otherwise set
+   `ec2_key_name = ""` and use SSM Session Manager.
+4. **Docker Desktop running.** Needed to build the two images.
+5. **Python tools:** `python -m venv .venv`, then `.venv\Scripts\pip install -r requirements-dev.txt` (Windows).
+6. Review `terraform.tfvars`. The office hours use `business_timezone`. For live test calls during
+   your own day, set your local time zone, for example `Asia/Kathmandu`.
 
-### Step 1: Configure Variables
+## Apply (three phases)
 
-Edit `terraform.tfvars`:
+AgentCore Runtime and the embedding Lambda need their images in ECR before they can be
+created, so create the repositories first:
 
-```hcl
-# CHANGE THESE VALUES:
-name_prefix = "yourname"              # Use your actual name (e.g., "john")
-alert_email = "your@email.com"        # Your email for cost alerts
-admin_cidr  = "YOUR_IP/32"            # Your IP for SSH (find at whatismyipaddress.com)
-
-# Optional:
-aws_region   = "eu-central-1"            # Keep default or change
-ec2_key_name = ""                     # Leave empty unless you need SSH to EC2
-```
-
-**Important**: 
-- Replace `yourname` with your actual name
-- Replace `your@email.com` with your real email
-- Replace `YOUR_IP/32` with your actual IP address
-
-### Step 2: Deploy Infrastructure
-
-**On Linux/Mac:**
 ```bash
-cd "c:\Users\Leapfrog\Downloads\AI enable assignment\infrastructure\terraform"
-chmod +x deploy.sh
-./deploy.sh
-```
-
-**On Windows (PowerShell):**
-```powershell
-cd "c:\Users\Leapfrog\Downloads\AI enable assignment\infrastructure\terraform"
-.\deploy.ps1
-```
-
-**Manual deployment:**
-```bash
-# Initialize
+cd infrastructure/terraform
 terraform init
 
-# Validate
-terraform validate
+# 1. ECR repositories only
+terraform apply -target=aws_ecr_repository.agent -target=aws_ecr_repository.embedding
 
-# Plan
+# 2. Build and push both images (writes images.auto.tfvars.json with the tags)
+cd ../..
+python scripts/build_images.py
+
+# 3. Everything else (Connect, Lex and Cases take a few minutes)
+cd infrastructure/terraform
 terraform plan -out=tfplan
-
-# Review the plan, then apply
 terraform apply tfplan
+
+# 4. Seed data, start Qdrant, index the documents, Lex policy for Connect, tracing, smoke test
+cd ../..
+python scripts/post_deploy.py
 ```
 
-### Step 3: Verify Deployment
+Then confirm the SNS subscription email so the alarms reach you.
 
-Check that resources were created:
+When you change agent or embedding code, run `python scripts/build_images.py` and `terraform apply` again.
+Unchanged images are not rebuilt.
 
-```bash
-# List DynamoDB tables
-aws dynamodb list-tables
+## If a step fails
 
-# Check VPC
-aws ec2 describe-vpcs --filters "Name=tag:Project,Values=KEYSAI"
+| Error | Fix |
+|---|---|
+| Image not found while creating the runtime or embedding Lambda | Run phase 2 (`build_images.py`) before phase 3. |
+| `AccessDeniedException` calling the model | Model access for Claude Haiku 4.5 is not enabled in this account and region. |
+| `Phone number not available: +1...` | Another account claimed the number between search and claim. Run `terraform apply` again; it searches for a new number. |
+| Phone number claim fails repeatedly | Set `claim_phone_number = false`, apply, then claim a number in the Connect console and attach it to the `...-main-inbound` flow. |
+| Cases domain association fails | Set `associate_cases_with_connect = false`. Cases are still created through the API. |
+| `InvalidContactFlowException` | The message lists the failing block. The flow source is `layer1-connect/contact_flow.json.tftpl`. |
+| Connect instance alias already taken | Aliases are global. Change `name_prefix`. |
+| `terraform destroy` waits a long time on the subnet | The embedding Lambda's network interfaces can take up to 20 minutes to be released. |
 
-# View outputs
-terraform output
+## Cost controls
 
-# Or view saved outputs
-cat outputs.txt
-```
-
-## What Gets Created
-
-### Networking
-- 1 VPC (10.0.0.0/16)
-- 1 Public subnet
-- 1 Internet Gateway
-- Route tables
-- Security groups for vector database
-
-### DynamoDB Tables (5)
-1. **{name}-KeystoneLiving-Tenants**
-   - Stores tenant information
-   - Billing: PAY_PER_REQUEST
-
-2. **{name}-KeystoneLiving-Payments**
-   - Stores payment transactions
-   - GSI: UnitNumber-Timestamp
-
-3. **{name}-KeystoneLiving-Maintenance**
-   - Stores maintenance requests
-   - GSI: UnitNumber-CreatedAt
-
-4. **{name}-KeystoneLiving-Leases**
-   - Stores lease information
-   - GSI: TenantId
-
-5. **{name}-KeystoneLiving-CallLogs**
-   - Stores call outcomes
-   - TTL enabled (90 days)
-
-### Monitoring & Alerts
-- CloudWatch log groups
-- SNS topic for alerts
-- Budget with 80% and 95% alerts
-- CloudWatch alarms for errors and cost
-
-### Estimated Cost
-- **Initial**: ~$0.10/day (DynamoDB + minimal services)
-- **With EC2 running**: ~$0.35/day (+$0.25/day for t3.micro)
-- **During testing**: ~$0.75/day (Bedrock API calls, Lambda, Connect)
-
-## Outputs
-
-After deployment, you'll have these outputs:
-
-```
-vpc_id                   = "vpc-xxxxx"
-subnet_id                = "subnet-xxxxx"
-vector_db_security_group = "sg-xxxxx"
-account_id               = "123456789012"
-region                   = "eu-central-1"
-tenants_table_name       = "yourname-KeystoneLiving-Tenants"
-payments_table_name      = "yourname-KeystoneLiving-Payments"
-maintenance_table_name   = "yourname-KeystoneLiving-Maintenance"
-leases_table_name        = "yourname-KeystoneLiving-Leases"
-call_logs_table_name     = "yourname-KeystoneLiving-CallLogs"
-```
-
-Save these - you'll need them for other deployment steps!
-
-## Troubleshooting
-
-### "No valid credential sources found"
-```bash
-# Configure AWS credentials
-aws configure
-# Enter your Access Key ID, Secret Access Key, and region
-```
-
-### "name_prefix is yourname"
-Edit `terraform.tfvars` and change `yourname` to your actual name.
-
-### "Provider configuration not present"
-```bash
-terraform init
-```
-
-### "Resource already exists"
-You may have partially deployed before. Options:
-1. Import existing resources: `terraform import ...`
-2. Destroy and recreate: `terraform destroy` then `terraform apply`
-3. Remove from state: `terraform state rm ...`
-
-### Check what exists
-```bash
-# List resources in state
-terraform state list
-
-# Show specific resource
-terraform state show aws_dynamodb_table.tenants
-```
-
-## Useful Commands
-
-### View current state
-```bash
-terraform show
-```
-
-### List all resources
-```bash
-terraform state list
-```
-
-### Get specific output
-```bash
-terraform output vpc_id
-terraform output -json  # All outputs as JSON
-```
-
-### Update infrastructure
-```bash
-# After changing .tf files
-terraform plan
-terraform apply
-```
-
-### Destroy everything
-```bash
-terraform destroy
-```
-**Warning**: This will delete all DynamoDB tables and data!
-
-## Cost Monitoring
-
-### Check current AWS costs
-```bash
-# Today's cost
-aws ce get-cost-and-usage \
-  --time-period Start=$(date -u -d '1 day ago' +%Y-%m-%d),End=$(date -u +%Y-%m-%d) \
-  --granularity DAILY \
-  --metrics BlendedCost
-
-# This month
-aws ce get-cost-and-usage \
-  --time-period Start=$(date -u +%Y-%m-01),End=$(date -u +%Y-%m-%d) \
-  --granularity MONTHLY \
-  --metrics BlendedCost
-```
-
-### Budget status
-```bash
-aws budgets describe-budget \
-  --account-id $(aws sts get-caller-identity --query Account --output text) \
-  --budget-name yourname-KeystoneLiving-budget
-```
-
-## Next Steps
-
-After Terraform deployment:
-
-1. **Seed DynamoDB tables**
-   ```bash
-   cd ../../data/dynamodb
-   python seed_tables.py
-   ```
-
-2. **Deploy Lambda functions**
-   ```bash
-   cd ../../layer3-tools/lambda-functions
-   ./deploy-all.sh
-   ```
-
-3. **Deploy vector database**
-   ```bash
-   cd ../../layer4-rag/vector-db
-   ./launch-ec2.sh
-   ```
-
-4. **Continue with full setup**
-   - See: `../../docs/setup-guide.md`
-
-## Clean Up
-
-When you're done with the assignment:
-
-```bash
-# Destroy all resources
-terraform destroy
-
-# Confirm by typing: yes
-```
-
-This will remove:
-- All DynamoDB tables (and data)
-- VPC and networking
-- Security groups
-- CloudWatch logs
-- SNS topics
-- Budgets and alarms
-
-**Note**: Some resources may incur small charges until fully deleted (log retention, etc.)
-
-## Files in This Directory
-
-- `main.tf` - Main infrastructure (VPC, networking, logging)
-- `variables.tf` - Variable definitions
-- `dynamodb.tf` - DynamoDB table definitions
-- `terraform.tfvars` - Your custom values (edit this!)
-- `deploy.sh` - Automated deployment script (Linux/Mac)
-- `deploy.ps1` - Automated deployment script (Windows)
-- `outputs.tf` - (auto-generated) Output values
-- `terraform.tfstate` - Current state (auto-managed, don't edit)
-- `tfplan` - Execution plan (temporary)
-
-## Security Notes
-
-- **terraform.tfvars** contains your configuration - don't commit to public repos
-- **terraform.tfstate** contains actual resource IDs - keep secure
-- Restrict `admin_cidr` to your actual IP address
-- Use IAM best practices (least privilege)
-- Enable MFA on your AWS account
-
-## Support
-
-- Terraform docs: https://www.terraform.io/docs
-- AWS provider docs: https://registry.terraform.io/providers/hashicorp/aws/latest/docs
-- Project setup guide: `../../docs/setup-guide.md`
-- Troubleshooting: `../../docs/troubleshooting.md`
-
----
-
-**Ready to deploy? Make sure you've edited `terraform.tfvars` first!**
+- Stop Qdrant after each test session: `python scripts/env.py stop` (start: `python scripts/env.py start`).
+- No NAT gateway, no load balancer, no Fargate. Everything except EC2 and the phone number is billed per request.
+- The budget alarms email you at 50%, 80% and 100% of $30, plus a forecast alert.
+- Remove everything at the end: `terraform destroy` (this also releases the phone number).

@@ -1,31 +1,31 @@
-FROM python:3.11-slim
+# KEYSAI agent for Amazon Bedrock AgentCore Runtime.
+# AgentCore Runtime runs ARM64 containers: build with
+#   docker buildx build --platform linux/arm64 --provenance=false ...
+# (scripts/build_images.py does this and pushes to ECR.)
+FROM python:3.12-slim
 
-# Set working directory
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    DOCKER_CONTAINER=1 \
+    AGENT_OBSERVABILITY_ENABLED=true \
+    OTEL_PYTHON_DISTRO=aws_distro \
+    OTEL_PYTHON_CONFIGURATOR=aws_configurator
+
 WORKDIR /app
-
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    gcc \
-    g++ \
-    && rm -rf /var/lib/apt/lists/*
-
-# Copy requirements first for better caching
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Behind a TLS-inspecting proxy (Cloudflare WARP), pass a CA bundle that includes
+# the proxy's root certificate: --secret id=ca_bundle,src=<bundle.pem>. It is
+# mounted only for this step and is not stored in the image. Optional.
+RUN --mount=type=secret,id=ca_bundle \
+    if [ -s /run/secrets/ca_bundle ]; then export PIP_CERT=/run/secrets/ca_bundle; fi \
+ && pip install --no-cache-dir -r requirements.txt
 
-# Copy application code
-COPY agent/ ./agent/
+COPY keysai/ ./keysai/
 
-# Set environment variables
-ENV PYTHONUNBUFFERED=1
-ENV AWS_DEFAULT_REGION=eu-central-1
+RUN useradd --uid 1000 --create-home keysai
+USER keysai
 
-# Expose port for AgentCore Runtime
 EXPOSE 8080
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD python -c "import requests; requests.get('http://localhost:8080/health')" || exit 1
-
-# Run the agent
-CMD ["python", "-m", "agent.keysai_agent"]
+# opentelemetry-instrument (ADOT) sends traces of each invocation (Bedrock, Gateway,
+# DynamoDB calls) to CloudWatch / X-Ray.
+CMD ["opentelemetry-instrument", "python", "-m", "keysai.app"]

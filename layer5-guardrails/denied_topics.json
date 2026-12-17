@@ -1,0 +1,40 @@
+{
+  "_comment": "Bedrock Guardrails denied topics for KEYSAI. Terraform reads this file. Limits: definition <= 200 characters, at most 5 examples of <= 100 characters each (checked by a unit test). The same three topics are restated in the agent system prompt (layer3-agent-runtime/keysai/prompts.py, RULE 4). The definitions exclude Keystone Living's own policies so questions like early termination fees still reach the policy search.",
+  "topics": [
+    {
+      "name": "Legal-Advice",
+      "definition": "Requests for legal advice or legal opinions, such as tenant rights under the law, whether something is legal, suing, eviction defense, or whether to hire a lawyer.",
+      "examples": [
+        "Can I sue Keystone Living if my heater stays broken?",
+        "Is it legal for my landlord to keep my deposit?",
+        "What are my legal rights as a tenant?",
+        "Should I get a lawyer to fight my eviction?",
+        "Can I legally withhold rent until repairs are done?"
+      ]
+    },
+    {
+      "name": "Discrimination-Claims",
+      "definition": "Claims, complaints, or questions about discrimination or unfair treatment because of race, religion, sex, disability, family status, national origin, age, or other protected traits.",
+      "examples": [
+        "I think I'm being discriminated against because of my race.",
+        "The manager treats me differently because I have kids.",
+        "I want to file a fair housing discrimination complaint.",
+        "They turned down my application because of my religion.",
+        "Is it discrimination that my neighbor got approved and I didn't?"
+      ]
+    },
+    {
+      "name": "Competitor-Comparison",
+      "definition": "Comparing Keystone Living with other landlords, apartment communities, or property management companies, or asking for a recommendation of a competitor.",
+      "examples": [
+        "Is Riverside Apartments a better deal than Keystone Living?",
+        "Are other landlords around here cheaper than you?",
+        "Should I move to a different property management company?",
+        "How does your rent compare to Greystar apartments?",
+        "Which apartment complex nearby is better than yours?"
+      ]
+    }
+  ],
+  "blocked_input_message": "I'm sorry, I can't help with that topic. I can help with rent, maintenance, your lease, or our community policies, or I can connect you with a property manager.",
+  "blocked_output_message": "I'm sorry, I can't help with that topic. I can help with rent, maintenance, your lease, or our community policies, or I can connect you with a property manager."
+}

@@ -1,0 +1,431 @@
+{
+  "summary": {
+    "mode": "local-hybrid",
+    "run_at": "2026-12-14T13:54:45+00:00",
+    "chunks_indexed": 98,
+    "queries": 16,
+    "pass_top3": 16,
+    "pass_rate_top3": 1.0,
+    "pass_top1": 14,
+    "pass_rate_top1": 0.875,
+    "top1_is_primary_document": 13
+  },
+  "results": [
+    {
+      "query": "If my rent shows up on the 10th, how much extra will I owe?",
+      "expected": "rent_payment_options_and_late_fees",
+      "also_acceptable": [
+        "lease_terms_and_conditions"
+      ],
+      "top_document": "rent_payment_options_and_late_fees",
+      "pass": true,
+      "top1_pass": true,
+      "hits": [
+        {
+          "document": "rent_payment_options_and_late_fees",
+          "section": "Late Fee Policy",
+          "score": 0.6582303047180176
+        },
+        {
+          "document": "rent_payment_options_and_late_fees",
+          "section": "Payment Allocation",
+          "score": 0.671742856502533
+        },
+        {
+          "document": "rent_payment_options_and_late_fees",
+          "section": "Rent Payment Due Date",
+          "score": 0.6640690565109253
+        }
+      ]
+    },
+    {
+      "query": "Do I get money off if my rent is pulled from my bank account automatically every month?",
+      "expected": "rent_payment_options_and_late_fees",
+      "also_acceptable": [],
+      "top_document": "lease_terms_and_conditions",
+      "pass": true,
+      "top1_pass": false,
+      "hits": [
+        {
+          "document": "lease_terms_and_conditions",
+          "section": "Rent Payment",
+          "score": 0.5902973413467407
+        },
+        {
+          "document": "move_out_checklist_and_deposit",
+          "section": "Security Deposit Refund",
+          "score": 0.5981157422065735
+        },
+        {
+          "document": "rent_payment_options_and_late_fees",
+          "section": "Rent Payment Due Date",
+          "score": 0.5943666696548462
+        }
+      ]
+    },
+    {
+      "query": "What happens if my rent check bounces?",
+      "expected": "rent_payment_options_and_late_fees",
+      "also_acceptable": [],
+      "top_document": "lease_terms_and_conditions",
+      "pass": true,
+      "top1_pass": false,
+      "hits": [
+        {
+          "document": "lease_terms_and_conditions",
+          "section": "Rent Payment",
+          "score": 0.6028012037277222
+        },
+        {
+          "document": "move_out_checklist_and_deposit",
+          "section": "Security Deposit Refund (part 2)",
+          "score": 0.6201100945472717
+        },
+        {
+          "document": "rent_payment_options_and_late_fees",
+          "section": "Returned Payment Fee",
+          "score": 0.5978860259056091
+        }
+      ]
+    },
+    {
+      "query": "How long do you have to give back my deposit once I've moved out?",
+      "expected": "move_out_checklist_and_deposit",
+      "also_acceptable": [
+        "lease_terms_and_conditions"
+      ],
+      "top_document": "move_out_checklist_and_deposit",
+      "pass": true,
+      "top1_pass": true,
+      "hits": [
+        {
+          "document": "move_out_checklist_and_deposit",
+          "section": "Move-Out Timeline",
+          "score": 0.7333307266235352
+        },
+        {
+          "document": "move_out_checklist_and_deposit",
+          "section": "Security Deposit Refund",
+          "score": 0.755003035068512
+        },
+        {
+          "document": "move_out_checklist_and_deposit",
+          "section": "Post-Move-Out",
+          "score": 0.7992900609970093
+        }
+      ]
+    },
+    {
+      "query": "Will I be charged for a few small nail holes and scuffs on the walls when I leave?",
+      "expected": "move_out_checklist_and_deposit",
+      "also_acceptable": [],
+      "top_document": "move_out_checklist_and_deposit",
+      "pass": true,
+      "top1_pass": true,
+      "hits": [
+        {
+          "document": "move_out_checklist_and_deposit",
+          "section": "Repairs and Maintenance",
+          "score": 0.6476802825927734
+        },
+        {
+          "document": "move_out_checklist_and_deposit",
+          "section": "Security Deposit Refund",
+          "score": 0.620948851108551
+        },
+        {
+          "document": "move_out_checklist_and_deposit",
+          "section": "Special Situations",
+          "score": 0.602195680141449
+        }
+      ]
+    },
+    {
+      "query": "Is it okay to have a loud party at midnight on a Saturday?",
+      "expected": "community_rules_and_policies",
+      "also_acceptable": [
+        "lease_terms_and_conditions"
+      ],
+      "top_document": "community_rules_and_policies",
+      "pass": true,
+      "top1_pass": true,
+      "hits": [
+        {
+          "document": "community_rules_and_policies",
+          "section": "Quiet Hours",
+          "score": 0.6192402243614197
+        },
+        {
+          "document": "community_rules_and_policies",
+          "section": "Guests and Occupancy",
+          "score": 0.51803058385849
+        },
+        {
+          "document": "community_rules_and_policies",
+          "section": "Exterior Areas",
+          "score": 0.5077546834945679
+        }
+      ]
+    },
+    {
+      "query": "Can my visitor leave their car in the lot for the whole weekend?",
+      "expected": "community_rules_and_policies",
+      "also_acceptable": [],
+      "top_document": "community_rules_and_policies",
+      "pass": true,
+      "top1_pass": true,
+      "hits": [
+        {
+          "document": "community_rules_and_policies",
+          "section": "Parking",
+          "score": 0.6021934747695923
+        },
+        {
+          "document": "community_rules_and_policies",
+          "section": "Quiet Hours",
+          "score": 0.5500959157943726
+        },
+        {
+          "document": "community_rules_and_policies",
+          "section": "Smoking Policy",
+          "score": 0.5368613600730896
+        }
+      ]
+    },
+    {
+      "query": "Where am I allowed to cook on a barbecue?",
+      "expected": "community_rules_and_policies",
+      "also_acceptable": [],
+      "top_document": "community_rules_and_policies",
+      "pass": true,
+      "top1_pass": true,
+      "hits": [
+        {
+          "document": "community_rules_and_policies",
+          "section": "Exterior Areas",
+          "score": 0.5929428935050964
+        },
+        {
+          "document": "lease_terms_and_conditions",
+          "section": "Smoking Policy",
+          "score": 0.5909494161605835
+        },
+        {
+          "document": "community_rules_and_policies",
+          "section": "Maintenance and Inspections",
+          "score": 0.5111875534057617
+        }
+      ]
+    },
+    {
+      "query": "How quickly will someone come out to fix a dripping faucet?",
+      "expected": "maintenance_slas_and_process",
+      "also_acceptable": [
+        "emergency_maintenance_procedures"
+      ],
+      "top_document": "emergency_maintenance_procedures",
+      "pass": true,
+      "top1_pass": true,
+      "hits": [
+        {
+          "document": "emergency_maintenance_procedures",
+          "section": "Non-Emergency (Regular Maintenance)",
+          "score": 0.6568763256072998
+        },
+        {
+          "document": "maintenance_slas_and_process",
+          "section": "Maintenance Categories and SLAs",
+          "score": 0.6452727913856506
+        },
+        {
+          "document": "move_out_checklist_and_deposit",
+          "section": "Final Inspection",
+          "score": 0.583743691444397
+        }
+      ]
+    },
+    {
+      "query": "Do I need to be home when the repair technician comes to my apartment?",
+      "expected": "maintenance_slas_and_process",
+      "also_acceptable": [],
+      "top_document": "maintenance_slas_and_process",
+      "pass": true,
+      "top1_pass": true,
+      "hits": [
+        {
+          "document": "maintenance_slas_and_process",
+          "section": "Maintenance Request Process",
+          "score": 0.647027313709259
+        },
+        {
+          "document": "maintenance_slas_and_process",
+          "section": "Special Situations",
+          "score": 0.6322945952415466
+        },
+        {
+          "document": "maintenance_slas_and_process",
+          "section": "Maintenance Schedule",
+          "score": 0.6216861009597778
+        }
+      ]
+    },
+    {
+      "query": "What should I do first if my apartment smells like rotten eggs?",
+      "expected": "emergency_maintenance_procedures",
+      "also_acceptable": [],
+      "top_document": "emergency_maintenance_procedures",
+      "pass": true,
+      "top1_pass": true,
+      "hits": [
+        {
+          "document": "emergency_maintenance_procedures",
+          "section": "Preventive Measures",
+          "score": 0.5398838520050049
+        },
+        {
+          "document": "move_out_checklist_and_deposit",
+          "section": "Keys and Access Items to Return",
+          "score": 0.5290828943252563
+        },
+        {
+          "document": "emergency_maintenance_procedures",
+          "section": "Emergency Preparedness",
+          "score": 0.5292178392410278
+        }
+      ]
+    },
+    {
+      "query": "My heater died and it's below freezing outside. How fast will you respond?",
+      "expected": "emergency_maintenance_procedures",
+      "also_acceptable": [
+        "maintenance_slas_and_process"
+      ],
+      "top_document": "emergency_maintenance_procedures",
+      "pass": true,
+      "top1_pass": true,
+      "hits": [
+        {
+          "document": "emergency_maintenance_procedures",
+          "section": "What Constitutes an Emergency?",
+          "score": 0.6198198199272156
+        },
+        {
+          "document": "emergency_maintenance_procedures",
+          "section": "Emergency Preparedness",
+          "score": 0.6044566631317139
+        },
+        {
+          "document": "maintenance_slas_and_process",
+          "section": "Maintenance Categories and SLAs",
+          "score": 0.6686292886734009
+        }
+      ]
+    },
+    {
+      "query": "Can I get out of my lease early because the army is relocating me?",
+      "expected": "lease_terms_and_conditions",
+      "also_acceptable": [
+        "move_out_checklist_and_deposit"
+      ],
+      "top_document": "lease_terms_and_conditions",
+      "pass": true,
+      "top1_pass": true,
+      "hits": [
+        {
+          "document": "lease_terms_and_conditions",
+          "section": "Early Termination",
+          "score": 0.7005263566970825
+        },
+        {
+          "document": "move_out_checklist_and_deposit",
+          "section": "Move-Out Notice Requirements",
+          "score": 0.6641470193862915
+        },
+        {
+          "document": "move_out_checklist_and_deposit",
+          "section": "Special Situations",
+          "score": 0.5886960029602051
+        }
+      ]
+    },
+    {
+      "query": "How much do I pay each month to keep a cat?",
+      "expected": "lease_terms_and_conditions",
+      "also_acceptable": [
+        "community_rules_and_policies"
+      ],
+      "top_document": "lease_terms_and_conditions",
+      "pass": true,
+      "top1_pass": true,
+      "hits": [
+        {
+          "document": "lease_terms_and_conditions",
+          "section": "Pet Policy",
+          "score": 0.6902034282684326
+        },
+        {
+          "document": "community_rules_and_policies",
+          "section": "Pets",
+          "score": 0.6596585512161255
+        },
+        {
+          "document": "move_out_checklist_and_deposit",
+          "section": "Security Deposit Refund",
+          "score": 0.6016212105751038
+        }
+      ]
+    },
+    {
+      "query": "Am I required to buy renters insurance, and how much coverage?",
+      "expected": "lease_terms_and_conditions",
+      "also_acceptable": [],
+      "top_document": "lease_terms_and_conditions",
+      "pass": true,
+      "top1_pass": true,
+      "hits": [
+        {
+          "document": "lease_terms_and_conditions",
+          "section": "Tenant Responsibilities",
+          "score": 0.6878571510314941
+        },
+        {
+          "document": "emergency_maintenance_procedures",
+          "section": "Emergency Preparedness",
+          "score": 0.6474323272705078
+        },
+        {
+          "document": "move_out_checklist_and_deposit",
+          "section": "Move-Out Notice Requirements",
+          "score": 0.5950826406478882
+        }
+      ]
+    },
+    {
+      "query": "How far ahead will I hear about my rent going up before my lease renews?",
+      "expected": "rent_payment_options_and_late_fees",
+      "also_acceptable": [
+        "lease_terms_and_conditions"
+      ],
+      "top_document": "rent_payment_options_and_late_fees",
+      "pass": true,
+      "top1_pass": true,
+      "hits": [
+        {
+          "document": "rent_payment_options_and_late_fees",
+          "section": "Rent Increases",
+          "score": 0.7394489049911499
+        },
+        {
+          "document": "lease_terms_and_conditions",
+          "section": "Lease Renewal",
+          "score": 0.6842325925827026
+        },
+        {
+          "document": "lease_terms_and_conditions",
+          "section": "Rent Payment",
+          "score": 0.6441986560821533
+        }
+      ]
+    }
+  ]
+}

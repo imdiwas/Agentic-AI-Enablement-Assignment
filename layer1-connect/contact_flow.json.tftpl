@@ -1,0 +1,210 @@
+{
+  "Version": "2019-10-30",
+  "StartAction": "enable-logging",
+  "Actions": [
+    {
+      "Identifier": "enable-logging",
+      "Type": "UpdateFlowLoggingBehavior",
+      "Parameters": { "FlowLoggingBehavior": "Enabled" },
+      "Transitions": { "NextAction": "check-hours" }
+    },
+    {
+      "Identifier": "check-hours",
+      "Type": "CheckHoursOfOperation",
+      "Parameters": { "HoursOfOperationId": "${business_hours_arn}" },
+      "Transitions": {
+        "NextAction": "keysai",
+        "Conditions": [
+          { "NextAction": "keysai", "Condition": { "Operator": "Equals", "Operands": ["True"] } },
+          { "NextAction": "after-hours-menu", "Condition": { "Operator": "Equals", "Operands": ["False"] } }
+        ],
+        "Errors": [{ "NextAction": "keysai", "ErrorType": "NoMatchingError" }]
+      }
+    },
+    {
+      "Identifier": "keysai",
+      "Type": "ConnectParticipantWithLexBot",
+      "Parameters": {
+        "Text": "Thanks for calling Keystone Living. I'm KEYSAI, your virtual assistant. I can help with rent, maintenance, your lease, and community policies. If you're reporting a gas leak, flooding, structural damage, or a break-in, say so now and I'll connect you to our emergency team. Otherwise, please tell me your unit number and your full name.",
+        "LexV2Bot": { "AliasArn": "${lex_alias_arn}" },
+        "LexSessionAttributes": {
+          "channel": "voice",
+          "contact_id": "$.ContactId",
+          "caller_phone": "$.CustomerEndpoint.Address"
+        }
+      },
+      "Transitions": {
+        "NextAction": "route-on-action",
+        "Errors": [
+          { "NextAction": "route-on-action", "ErrorType": "NoMatchingCondition" },
+          { "NextAction": "system-error", "ErrorType": "NoMatchingError" }
+        ]
+      }
+    },
+    {
+      "Identifier": "route-on-action",
+      "Type": "Compare",
+      "Parameters": { "ComparisonValue": "$.Lex.SessionAttributes.keysai_action" },
+      "Transitions": {
+        "NextAction": "system-error",
+        "Conditions": [
+          { "NextAction": "emergency-queue", "Condition": { "Operator": "Equals", "Operands": ["EscalateEmergency"] } },
+          { "NextAction": "general-queue", "Condition": { "Operator": "Equals", "Operands": ["Escalate"] } },
+          { "NextAction": "disconnect", "Condition": { "Operator": "Equals", "Operands": ["Complete"] } }
+        ],
+        "Errors": [{ "NextAction": "system-error", "ErrorType": "NoMatchingCondition" }]
+      }
+    },
+    {
+      "Identifier": "emergency-queue",
+      "Type": "UpdateContactTargetQueue",
+      "Parameters": { "QueueId": "${emergency_queue_arn}" },
+      "Transitions": {
+        "NextAction": "emergency-transfer",
+        "Errors": [{ "NextAction": "emergency-unavailable", "ErrorType": "NoMatchingError" }]
+      }
+    },
+    {
+      "Identifier": "emergency-transfer",
+      "Type": "TransferContactToQueue",
+      "Parameters": {},
+      "Transitions": {
+        "NextAction": "emergency-unavailable",
+        "Errors": [
+          { "NextAction": "emergency-unavailable", "ErrorType": "QueueAtCapacity" },
+          { "NextAction": "emergency-unavailable", "ErrorType": "NoMatchingError" }
+        ]
+      }
+    },
+    {
+      "Identifier": "emergency-unavailable",
+      "Type": "MessageParticipant",
+      "Parameters": { "Text": "Our emergency team can't take your call right now. If anyone is in danger, hang up and dial 9 1 1. You can also reach our 24 hour emergency maintenance line at 5 5 5, 0 1 9 9." },
+      "Transitions": {
+        "NextAction": "disconnect",
+        "Errors": [{ "NextAction": "disconnect", "ErrorType": "NoMatchingError" }]
+      }
+    },
+    {
+      "Identifier": "general-queue",
+      "Type": "UpdateContactTargetQueue",
+      "Parameters": { "QueueId": "${general_queue_arn}" },
+      "Transitions": {
+        "NextAction": "general-transfer",
+        "Errors": [{ "NextAction": "general-unavailable", "ErrorType": "NoMatchingError" }]
+      }
+    },
+    {
+      "Identifier": "general-transfer",
+      "Type": "TransferContactToQueue",
+      "Parameters": {},
+      "Transitions": {
+        "NextAction": "general-unavailable",
+        "Errors": [
+          { "NextAction": "general-unavailable", "ErrorType": "QueueAtCapacity" },
+          { "NextAction": "general-unavailable", "ErrorType": "NoMatchingError" }
+        ]
+      }
+    },
+    {
+      "Identifier": "general-unavailable",
+      "Type": "MessageParticipant",
+      "Parameters": { "Text": "All of our property managers are busy right now. A case has been opened and someone will follow up with you. You can also use the tenant portal at any time. Goodbye." },
+      "Transitions": {
+        "NextAction": "disconnect",
+        "Errors": [{ "NextAction": "disconnect", "ErrorType": "NoMatchingError" }]
+      }
+    },
+    {
+      "Identifier": "system-error",
+      "Type": "MessageParticipant",
+      "Parameters": { "Text": "I'm sorry, I'm having trouble right now. Let me connect you with a property manager." },
+      "Transitions": {
+        "NextAction": "system-error-case",
+        "Errors": [{ "NextAction": "system-error-case", "ErrorType": "NoMatchingError" }]
+      }
+    },
+    {
+      "Identifier": "system-error-case",
+      "Type": "InvokeLambdaFunction",
+      "Parameters": {
+        "LambdaFunctionARN": "${escalation_lambda_arn}",
+        "InvocationTimeLimitSeconds": "5",
+        "LambdaInvocationAttributes": {
+          "emergency": "false",
+          "intent": "SystemError",
+          "reason": "The automated assistant failed during the call",
+          "tenant_name": "$.Lex.SessionAttributes.tenant_name",
+          "unit_number": "$.Lex.SessionAttributes.unit_number"
+        },
+        "ResponseValidation": { "ResponseType": "STRING_MAP" }
+      },
+      "Transitions": {
+        "NextAction": "general-queue",
+        "Errors": [{ "NextAction": "general-queue", "ErrorType": "NoMatchingError" }]
+      }
+    },
+    {
+      "Identifier": "after-hours-menu",
+      "Type": "GetParticipantInput",
+      "Parameters": {
+        "Text": "Thanks for calling Keystone Living. Our office is closed right now. Our hours are Monday through Friday, 9 AM to 6 PM, and Saturday, 10 AM to 4 PM. If anyone is in danger, hang up and dial 9 1 1. To report a gas leak, flooding, structural damage, or a break-in, press 1 now. For anything else, please call back during office hours or use the tenant portal.",
+        "StoreInput": "False",
+        "InputTimeLimitSeconds": "6"
+      },
+      "Transitions": {
+        "NextAction": "after-hours-goodbye",
+        "Conditions": [
+          { "NextAction": "after-hours-emergency-case", "Condition": { "Operator": "Equals", "Operands": ["1"] } }
+        ],
+        "Errors": [
+          { "NextAction": "after-hours-goodbye", "ErrorType": "InputTimeLimitExceeded" },
+          { "NextAction": "after-hours-goodbye", "ErrorType": "NoMatchingCondition" },
+          { "NextAction": "after-hours-goodbye", "ErrorType": "NoMatchingError" }
+        ]
+      }
+    },
+    {
+      "Identifier": "after-hours-emergency-case",
+      "Type": "InvokeLambdaFunction",
+      "Parameters": {
+        "LambdaFunctionARN": "${escalation_lambda_arn}",
+        "InvocationTimeLimitSeconds": "5",
+        "LambdaInvocationAttributes": {
+          "emergency": "true",
+          "intent": "EmergencyEscalation",
+          "reason": "Emergency reported after hours with the keypad"
+        },
+        "ResponseValidation": { "ResponseType": "STRING_MAP" }
+      },
+      "Transitions": {
+        "NextAction": "after-hours-emergency-message",
+        "Errors": [{ "NextAction": "after-hours-emergency-message", "ErrorType": "NoMatchingError" }]
+      }
+    },
+    {
+      "Identifier": "after-hours-emergency-message",
+      "Type": "MessageParticipant",
+      "Parameters": { "Text": "I'm connecting you to our emergency team now. Please stay on the line." },
+      "Transitions": {
+        "NextAction": "emergency-queue",
+        "Errors": [{ "NextAction": "emergency-queue", "ErrorType": "NoMatchingError" }]
+      }
+    },
+    {
+      "Identifier": "after-hours-goodbye",
+      "Type": "MessageParticipant",
+      "Parameters": { "Text": "Thank you for calling Keystone Living. Goodbye." },
+      "Transitions": {
+        "NextAction": "disconnect",
+        "Errors": [{ "NextAction": "disconnect", "ErrorType": "NoMatchingError" }]
+      }
+    },
+    {
+      "Identifier": "disconnect",
+      "Type": "DisconnectParticipant",
+      "Parameters": {},
+      "Transitions": {}
+    }
+  ]
+}

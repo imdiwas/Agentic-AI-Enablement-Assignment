@@ -174,6 +174,24 @@ Immediate escalation (no additional info collection) for:
 - Python 3.11+
 - Git
 
+### Python Environment
+Run the Python scripts from the project venv, not the system Python. Create it once:
+
+```bash
+python -m venv .venv
+.venv/Scripts/pip install -r requirements-dev.txt
+```
+
+Then activate it in each new terminal before running any script:
+
+```bash
+# Git Bash
+source .venv/Scripts/activate
+python scripts/post_deploy.py
+```
+
+Windows has no built-in time zone database. Without the `tzdata` package from `requirements-dev.txt`, the seed step fails with `ZoneInfoNotFoundError: 'No time zone found with key America/New_York'`.
+
 ### One-Command Deploy
 ```bash
 # Configure your name first

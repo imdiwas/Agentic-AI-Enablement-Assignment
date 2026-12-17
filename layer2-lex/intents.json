@@ -1,0 +1,109 @@
+{
+  "_comment": "Lex V2 intents for KEYSAI (locale en_US). Terraform builds the bot from this file. No intent has slots: Lex does speech recognition and intent classification, and every turn goes to the fulfillment Lambda, which passes the utterance and the intent to the KEYSAI agent. EmergencyEscalation has zero slots by requirement, so it never collects information. Utterances must not contain punctuation other than apostrophes, and must not repeat across intents.",
+  "locale_id": "en_US",
+  "nlu_confidence_threshold": 0.4,
+  "voice": {"voice_id": "Joanna", "engine": "neural"},
+  "intents": [
+    {
+      "name": "PayRent",
+      "description": "Caller wants to pay rent",
+      "utterances": [
+        "I want to pay my rent", "I'd like to pay rent", "pay rent", "make a rent payment",
+        "can I pay my rent now", "I need to make a payment", "I want to pay my balance",
+        "charge my card for rent", "pay my rent with my bank account", "I want to pay what I owe",
+        "take my rent payment", "I'm calling to pay rent"
+      ]
+    },
+    {
+      "name": "GetPaymentHistory",
+      "description": "Caller asks about past payments or their balance",
+      "utterances": [
+        "what's my balance", "how much do I owe", "check my payment history", "did my last payment go through",
+        "when did I last pay", "show me my recent payments", "what payments have I made",
+        "is my rent paid", "do I have a balance due", "how much is my rent"
+      ]
+    },
+    {
+      "name": "SubmitMaintenanceRequest",
+      "description": "Caller reports a non-emergency repair problem",
+      "utterances": [
+        "I need to submit a maintenance request", "something is broken in my apartment", "my faucet is dripping",
+        "my dishwasher isn't working", "the heat isn't working well", "my toilet keeps running",
+        "a light switch stopped working", "I need a repair", "report a maintenance problem",
+        "my air conditioner is not cooling", "there are bugs in my kitchen", "my door lock is sticking",
+        "the garbage disposal is jammed", "I need something fixed"
+      ]
+    },
+    {
+      "name": "CheckMaintenanceStatus",
+      "description": "Caller asks about an existing maintenance request",
+      "utterances": [
+        "what's the status of my maintenance request", "check on my repair", "when is maintenance coming",
+        "is my repair scheduled", "any update on my work order", "has my request been completed",
+        "follow up on my maintenance ticket", "when will someone fix it"
+      ]
+    },
+    {
+      "name": "GetLeaseDetails",
+      "description": "Caller asks about their lease",
+      "utterances": [
+        "when does my lease end", "tell me about my lease", "what are my lease terms", "how long is my lease",
+        "when did my lease start", "what is my security deposit", "how many parking spaces do I have",
+        "check my lease details", "what's on my lease"
+      ]
+    },
+    {
+      "name": "InitiateLeaseRenewal",
+      "description": "Caller wants to renew their lease",
+      "utterances": [
+        "I want to renew my lease", "renew my lease", "I'd like to extend my lease", "start a lease renewal",
+        "can I sign for another year", "I want to stay another year", "how do I renew"
+      ]
+    },
+    {
+      "name": "PolicyQuestion",
+      "description": "Caller asks a question about community or lease policies",
+      "utterances": [
+        "what is the late fee", "is there a grace period for rent", "can I have a pet", "what are the quiet hours",
+        "where can my guests park", "how do I get my deposit back", "what is the pet policy",
+        "can I smoke on my balcony", "what's the move out process", "do you have a pool", "what are the pool hours",
+        "how long do repairs usually take", "can I paint my walls", "what happens if I end my lease early",
+        "do I need renters insurance", "what payment methods do you accept", "how do I set up auto pay"
+      ]
+    },
+    {
+      "name": "EmergencyEscalation",
+      "description": "Gas leak, flooding, structural damage or break-in. ZERO slots: escalate immediately, never collect information.",
+      "utterances": [
+        "I smell gas", "there's a gas leak", "I think there's a gas leak in my kitchen", "it smells like gas in here",
+        "my apartment is flooding", "there's water pouring through the ceiling", "a pipe burst",
+        "water is everywhere", "my unit is flooded", "the ceiling collapsed", "part of the ceiling fell down",
+        "there's structural damage", "the wall is cracking and caving in", "someone broke into my apartment",
+        "there's been a break in", "my door was kicked in", "there's an intruder in my apartment",
+        "this is an emergency", "I have an emergency"
+      ]
+    },
+    {
+      "name": "SpeakToHuman",
+      "description": "Caller asks for a person",
+      "utterances": [
+        "can I talk to a person", "let me speak to a human", "transfer me to a property manager", "representative",
+        "I want to talk to someone", "connect me to an agent", "get me a real person", "speak to the office"
+      ]
+    },
+    {
+      "name": "EndConversation",
+      "description": "Caller has nothing else",
+      "utterances": [
+        "that's all", "no that's everything", "goodbye", "bye", "nothing else thanks", "I'm all set",
+        "no thank you that's it", "thanks bye"
+      ]
+    },
+    {
+      "name": "FallbackIntent",
+      "description": "Anything else, including identity details like a unit number and name",
+      "parent_intent_signature": "AMAZON.FallbackIntent",
+      "utterances": []
+    }
+  ]
+}

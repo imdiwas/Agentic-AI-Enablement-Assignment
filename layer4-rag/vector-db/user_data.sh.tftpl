@@ -1,0 +1,29 @@
+#!/bin/bash
+# Qdrant vector database for KEYSAI on EC2 t3.micro (Amazon Linux 2023).
+# Runs at first boot. Qdrant restarts automatically when the instance is started again.
+set -euo pipefail
+
+# 1 GiB swap: t3.micro has 1 GiB of RAM.
+if [ ! -f /swapfile ]; then
+  dd if=/dev/zero of=/swapfile bs=1M count=1024
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  echo '/swapfile swap swap defaults 0 0' >> /etc/fstab
+fi
+
+dnf install -y docker
+systemctl enable --now docker
+
+mkdir -p /opt/qdrant/storage
+docker rm -f qdrant 2>/dev/null || true
+docker run -d --name qdrant --restart unless-stopped \
+  -p 6333:6333 \
+  -v /opt/qdrant/storage:/qdrant/storage \
+  --memory 600m \
+  --log-opt max-size=10m --log-opt max-file=3 \
+  -e QDRANT__SERVICE__API_KEY='${qdrant_api_key}' \
+  -e QDRANT__TELEMETRY_DISABLED=true \
+  qdrant/qdrant:${qdrant_version}
+
+echo "qdrant ${qdrant_version} started" > /var/log/keysai-qdrant-setup.log

@@ -1,6 +1,5 @@
-# DynamoDB Tables for Keystone Living
+# State tables (on-demand billing). Keys and indexes match layer3-tools/tests/conftest.py.
 
-# Tenants Table
 resource "aws_dynamodb_table" "tenants" {
   name         = "${local.prefix}-Tenants"
   billing_mode = "PAY_PER_REQUEST"
@@ -10,119 +9,8 @@ resource "aws_dynamodb_table" "tenants" {
     name = "unit_number"
     type = "S"
   }
-
-  attribute {
-    name = "tenant_id"
-    type = "S"
-  }
-
-  global_secondary_index {
-    name            = "TenantIdIndex"
-    hash_key        = "tenant_id"
-    projection_type = "ALL"
-  }
-
-  point_in_time_recovery {
-    enabled = false # Save costs
-  }
-
-  server_side_encryption {
-    enabled = true
-  }
-
-  tags = merge(local.common_tags, {
-    Name = "${local.prefix}-Tenants"
-  })
 }
 
-# Payments Table
-resource "aws_dynamodb_table" "payments" {
-  name         = "${local.prefix}-Payments"
-  billing_mode = "PAY_PER_REQUEST"
-  hash_key     = "transaction_id"
-
-  attribute {
-    name = "transaction_id"
-    type = "S"
-  }
-
-  attribute {
-    name = "unit_number"
-    type = "S"
-  }
-
-  attribute {
-    name = "timestamp"
-    type = "S"
-  }
-
-  global_secondary_index {
-    name            = "UnitNumberTimestampIndex"
-    hash_key        = "unit_number"
-    range_key       = "timestamp"
-    projection_type = "ALL"
-  }
-
-  point_in_time_recovery {
-    enabled = false
-  }
-
-  server_side_encryption {
-    enabled = true
-  }
-
-  ttl {
-    attribute_name = "ttl"
-    enabled        = false # Keep payment records indefinitely
-  }
-
-  tags = merge(local.common_tags, {
-    Name = "${local.prefix}-Payments"
-  })
-}
-
-# Maintenance Requests Table
-resource "aws_dynamodb_table" "maintenance" {
-  name         = "${local.prefix}-Maintenance"
-  billing_mode = "PAY_PER_REQUEST"
-  hash_key     = "request_id"
-
-  attribute {
-    name = "request_id"
-    type = "S"
-  }
-
-  attribute {
-    name = "unit_number"
-    type = "S"
-  }
-
-  attribute {
-    name = "created_at"
-    type = "S"
-  }
-
-  global_secondary_index {
-    name            = "UnitNumberCreatedAtIndex"
-    hash_key        = "unit_number"
-    range_key       = "created_at"
-    projection_type = "ALL"
-  }
-
-  point_in_time_recovery {
-    enabled = false
-  }
-
-  server_side_encryption {
-    enabled = true
-  }
-
-  tags = merge(local.common_tags, {
-    Name = "${local.prefix}-Maintenance"
-  })
-}
-
-# Leases Table
 resource "aws_dynamodb_table" "leases" {
   name         = "${local.prefix}-Leases"
   billing_mode = "PAY_PER_REQUEST"
@@ -132,32 +20,75 @@ resource "aws_dynamodb_table" "leases" {
     name = "unit_number"
     type = "S"
   }
+}
+
+resource "aws_dynamodb_table" "payments" {
+  name         = "${local.prefix}-Payments"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "transaction_id"
 
   attribute {
-    name = "tenant_id"
+    name = "transaction_id"
+    type = "S"
+  }
+  attribute {
+    name = "unit_number"
+    type = "S"
+  }
+  attribute {
+    name = "created_at"
     type = "S"
   }
 
   global_secondary_index {
-    name            = "TenantIdIndex"
-    hash_key        = "tenant_id"
+    name            = "unit_number-created_at-index"
     projection_type = "ALL"
-  }
 
-  point_in_time_recovery {
-    enabled = false
+    key_schema {
+      attribute_name = "unit_number"
+      key_type       = "HASH"
+    }
+    key_schema {
+      attribute_name = "created_at"
+      key_type       = "RANGE"
+    }
   }
-
-  server_side_encryption {
-    enabled = true
-  }
-
-  tags = merge(local.common_tags, {
-    Name = "${local.prefix}-Leases"
-  })
 }
 
-# Call Logs Table
+resource "aws_dynamodb_table" "maintenance" {
+  name         = "${local.prefix}-Maintenance"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "request_id"
+
+  attribute {
+    name = "request_id"
+    type = "S"
+  }
+  attribute {
+    name = "unit_number"
+    type = "S"
+  }
+  attribute {
+    name = "created_at"
+    type = "S"
+  }
+
+  global_secondary_index {
+    name            = "unit_number-created_at-index"
+    projection_type = "ALL"
+
+    key_schema {
+      attribute_name = "unit_number"
+      key_type       = "HASH"
+    }
+    key_schema {
+      attribute_name = "created_at"
+      key_type       = "RANGE"
+    }
+  }
+}
+
+# One item per call: outcome (log_call_outcome tool) plus token usage and cost (agent).
 resource "aws_dynamodb_table" "call_logs" {
   name         = "${local.prefix}-CallLogs"
   billing_mode = "PAY_PER_REQUEST"
@@ -168,31 +99,25 @@ resource "aws_dynamodb_table" "call_logs" {
     type = "S"
   }
 
+  ttl {
+    attribute_name = "expires_at"
+    enabled        = true
+  }
+}
+
+# Agent conversation state per call (expires after 24 hours).
+resource "aws_dynamodb_table" "sessions" {
+  name         = "${local.prefix}-Sessions"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "session_id"
+
   attribute {
-    name = "timestamp"
+    name = "session_id"
     type = "S"
   }
 
-  global_secondary_index {
-    name            = "TimestampIndex"
-    hash_key        = "timestamp"
-    projection_type = "ALL"
-  }
-
-  point_in_time_recovery {
-    enabled = false
-  }
-
-  server_side_encryption {
-    enabled = true
-  }
-
   ttl {
-    attribute_name = "ttl"
-    enabled        = true # Auto-delete old call logs after 90 days
+    attribute_name = "expires_at"
+    enabled        = true
   }
-
-  tags = merge(local.common_tags, {
-    Name = "${local.prefix}-CallLogs"
-  })
 }

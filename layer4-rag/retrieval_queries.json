@@ -1,0 +1,21 @@
+{
+  "_comment": "Paraphrased policy questions for the Layer 4 retrieval test. Each query avoids the wording used in the documents. 'expected' is the document that owns the answer; 'also_acceptable' lists documents that contain the same fact (the policy set repeats some rules). A query passes when the top-ranked chunk comes from one of those documents.",
+  "queries": [
+    {"query": "If my rent shows up on the 10th, how much extra will I owe?", "expected": "rent_payment_options_and_late_fees", "also_acceptable": ["lease_terms_and_conditions"]},
+    {"query": "Do I get money off if my rent is pulled from my bank account automatically every month?", "expected": "rent_payment_options_and_late_fees", "also_acceptable": []},
+    {"query": "What happens if my rent check bounces?", "expected": "rent_payment_options_and_late_fees", "also_acceptable": []},
+    {"query": "How long do you have to give back my deposit once I've moved out?", "expected": "move_out_checklist_and_deposit", "also_acceptable": ["lease_terms_and_conditions"]},
+    {"query": "Will I be charged for a few small nail holes and scuffs on the walls when I leave?", "expected": "move_out_checklist_and_deposit", "also_acceptable": []},
+    {"query": "Is it okay to have a loud party at midnight on a Saturday?", "expected": "community_rules_and_policies", "also_acceptable": ["lease_terms_and_conditions"]},
+    {"query": "Can my visitor leave their car in the lot for the whole weekend?", "expected": "community_rules_and_policies", "also_acceptable": []},
+    {"query": "Where am I allowed to cook on a barbecue?", "expected": "community_rules_and_policies", "also_acceptable": []},
+    {"query": "How quickly will someone come out to fix a dripping faucet?", "expected": "maintenance_slas_and_process", "also_acceptable": ["emergency_maintenance_procedures"]},
+    {"query": "Do I need to be home when the repair technician comes to my apartment?", "expected": "maintenance_slas_and_process", "also_acceptable": []},
+    {"query": "What should I do first if my apartment smells like rotten eggs?", "expected": "emergency_maintenance_procedures", "also_acceptable": []},
+    {"query": "My heater died and it's below freezing outside. How fast will you respond?", "expected": "emergency_maintenance_procedures", "also_acceptable": ["maintenance_slas_and_process"]},
+    {"query": "Can I get out of my lease early because the army is relocating me?", "expected": "lease_terms_and_conditions", "also_acceptable": ["move_out_checklist_and_deposit"]},
+    {"query": "How much do I pay each month to keep a cat?", "expected": "lease_terms_and_conditions", "also_acceptable": ["community_rules_and_policies"]},
+    {"query": "Am I required to buy renters insurance, and how much coverage?", "expected": "lease_terms_and_conditions", "also_acceptable": []},
+    {"query": "How far ahead will I hear about my rent going up before my lease renews?", "expected": "rent_payment_options_and_late_fees", "also_acceptable": ["lease_terms_and_conditions"]}
+  ]
+}
